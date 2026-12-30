@@ -65,6 +65,35 @@
 
   var PLAYER_FALLBACK_COLORS = ['#B366FF', '#00F0FF', '#00FF9D', '#FF9933'];
 
+  // 6 Distinct Morphing Center Shapes
+  var SHAPES = [
+    { key: 'circle',   label: 'HALKA',           icon: '\u25cf', color: '#B366FF', innerColor: '#F0DCFF' },
+    { key: 'diamond',  label: 'ELMAS',           icon: '\u25c6', color: '#00F0FF', innerColor: '#D6FCFF' },
+    { key: 'hexagon',  label: 'ALTIGEN',         icon: '\u2b21', color: '#00FF9D', innerColor: '#CCFFEB' },
+    { key: 'triangle', label: '\u00dc\u00c7GEN', icon: '\u25b2', color: '#FF9933', innerColor: '#FFE4C4' },
+    { key: 'square',   label: 'KARE',            icon: '\u25a0', color: '#FFE600', innerColor: '#FFFCE0' },
+    { key: 'star',     label: 'YILDIZ',          icon: '\u2605', color: '#FF3366', innerColor: '#FFD1DC' }
+  ];
+
+  var SHAPE_MAP = {};
+  for (var si = 0; si < SHAPES.length; si++) {
+    SHAPE_MAP[SHAPES[si].key] = SHAPES[si];
+  }
+
+  // 5 Distinct Pulse Rhythm Curves
+  var PULSE_STYLES = [
+    { key: 'standard',  label: 'KLAS\u0130K NABIZ',                    durMult: 1.00 },
+    { key: 'turbo',     label: '\u26a1 HIZLI NABIZ',                   durMult: 0.68 },
+    { key: 'heavy',     label: '\ud83d\udd0a A\u011eIR BAS',           durMult: 1.38 },
+    { key: 'surge',     label: '\ud83c\udf0a \u0130VMEL\u0130 DALGA',  durMult: 1.05 },
+    { key: 'heartbeat', label: '\ud83d\udc93 KALP ATI\u015eI',         durMult: 1.12 }
+  ];
+
+  var PULSE_STYLE_MAP = {};
+  for (var pi = 0; pi < PULSE_STYLES.length; pi++) {
+    PULSE_STYLE_MAP[PULSE_STYLES[pi].key] = PULSE_STYLES[pi];
+  }
+
   // 12x12 Pixel Art: Neon Synth Music Note Core
   var SPRITE_NOTE = {
     palette: {
@@ -305,6 +334,147 @@
     }
   }
 
+  function hexToRgba(hex, alpha) {
+    var clean = String(hex || '#B366FF').replace('#', '');
+    if (clean.length === 3) {
+      clean = clean.charAt(0) + clean.charAt(0) + clean.charAt(1) + clean.charAt(1) + clean.charAt(2) + clean.charAt(2);
+    }
+    var num = parseInt(clean, 16);
+    var r = (num >> 16) & 255;
+    var g = (num >> 8) & 255;
+    var b = num & 255;
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  }
+
+  function getShapeObj(shapeType) {
+    return SHAPE_MAP[shapeType] || SHAPES[0];
+  }
+
+  function getPulseStyleObj(pulseStyle) {
+    return PULSE_STYLE_MAP[pulseStyle] || PULSE_STYLES[0];
+  }
+
+  // Evaluate normalized shrink curve so progress = 0 -> 0 and progress = 1.0 -> 1.0 EXACTLY
+  function evalPulseCurve(pulseStyle, progress) {
+    var p = progress < 0 ? 0 : progress;
+    if (pulseStyle === 'surge') {
+      return Math.pow(p, 1.85);
+    }
+    if (pulseStyle === 'heartbeat') {
+      if (p <= 1.0) {
+        return p + 0.08 * Math.sin(p * 4 * Math.PI);
+      }
+      return 1.0 + (p - 1.0) * 1.25;
+    }
+    return p;
+  }
+
+  function getShapeVertices(shapeType, cx, cy, radius, rotOffset) {
+    var rot = rotOffset || 0;
+    var r = Math.max(1, radius);
+    var verts = [];
+    var i, ang, rad;
+
+    if (shapeType === 'diamond') {
+      for (i = 0; i < 4; i++) {
+        ang = -Math.PI / 2 + rot + i * (Math.PI / 2);
+        verts.push({ x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r });
+      }
+    } else if (shapeType === 'hexagon') {
+      for (i = 0; i < 6; i++) {
+        ang = -Math.PI / 2 + rot + i * (Math.PI / 3);
+        verts.push({ x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r });
+      }
+    } else if (shapeType === 'triangle') {
+      for (i = 0; i < 3; i++) {
+        ang = -Math.PI / 2 + rot + i * ((Math.PI * 2) / 3);
+        verts.push({ x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r });
+      }
+    } else if (shapeType === 'square') {
+      for (i = 0; i < 4; i++) {
+        ang = -Math.PI / 4 + rot + i * (Math.PI / 2);
+        verts.push({ x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r });
+      }
+    } else if (shapeType === 'star') {
+      for (i = 0; i < 10; i++) {
+        ang = -Math.PI / 2 + rot + i * (Math.PI / 5);
+        rad = (i % 2 === 0) ? r : r * 0.48;
+        verts.push({ x: cx + Math.cos(ang) * rad, y: cy + Math.sin(ang) * rad });
+      }
+    }
+    return verts;
+  }
+
+  function traceShapePath(ctx, shapeType, cx, cy, radius, rotOffset) {
+    var r = Math.max(1, radius);
+    ctx.beginPath();
+    if (!shapeType || shapeType === 'circle') {
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      return;
+    }
+    var verts = getShapeVertices(shapeType, cx, cy, r, rotOffset || 0);
+    if (verts.length === 0) {
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      return;
+    }
+    ctx.moveTo(verts[0].x, verts[0].y);
+    for (var i = 1; i < verts.length; i++) {
+      ctx.lineTo(verts[i].x, verts[i].y);
+    }
+    ctx.closePath();
+  }
+
+  function drawPixelSegment(ctx, x0, y0, x1, y1, blockSize) {
+    var step = 2;
+    var b = blockSize || 4;
+    var halfB = Math.floor(b / 2);
+    var gx0 = Math.round(x0 / step);
+    var gy0 = Math.round(y0 / step);
+    var gx1 = Math.round(x1 / step);
+    var gy1 = Math.round(y1 / step);
+
+    var dx = Math.abs(gx1 - gx0);
+    var dy = Math.abs(gy1 - gy0);
+    var sx = gx0 < gx1 ? 1 : -1;
+    var sy = gy0 < gy1 ? 1 : -1;
+    var err = dx - dy;
+
+    while (true) {
+      ctx.fillRect(gx0 * step - halfB, gy0 * step - halfB, b, b);
+      if (gx0 === gx1 && gy0 === gy1) break;
+      var e2 = 2 * err;
+      if (e2 > -dy) {
+        err -= dy;
+        gx0 += sx;
+      }
+      if (e2 < dx) {
+        err += dx;
+        gy0 += sy;
+      }
+    }
+  }
+
+  // Crisp pixel-stepped polygon helper for all 6 morphing shapes
+  function drawPixelShape(ctx, shapeType, cx, cy, radius, blockSize, color, rotOffset) {
+    var r = Math.round(radius);
+    if (r <= 1) return;
+    if (!shapeType || shapeType === 'circle') {
+      drawPixelCircle(ctx, cx, cy, r, blockSize, color);
+      return;
+    }
+    var verts = getShapeVertices(shapeType, cx, cy, r, rotOffset || 0);
+    if (verts.length < 2) {
+      drawPixelCircle(ctx, cx, cy, r, blockSize, color);
+      return;
+    }
+    ctx.fillStyle = color;
+    for (var i = 0; i < verts.length; i++) {
+      var a = verts[i];
+      var b = verts[(i + 1) % verts.length];
+      drawPixelSegment(ctx, a.x, a.y, b.x, b.y, blockSize);
+    }
+  }
+
   function createInstance(api) {
     var players = Array.isArray(api.players) ? api.players : [];
     var localId = api.localPlayerId;
@@ -322,6 +492,8 @@
     // Local active rhythm ring state
     var localRingCount = 0;
     var activeRing = null;
+    var lastShapeKey = null;
+    var lastPulseKey = null;
 
     // Visual feedback state
     var lastGrade = 'ready'; // 'ready' | 'perfect' | 'good' | 'miss'
@@ -420,24 +592,45 @@
       return st;
     }
 
+    function pickRandomExcluding(list, prevKey) {
+      var candidates = [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].key !== prevKey) {
+          candidates.push(list[i]);
+        }
+      }
+      if (candidates.length === 0) candidates = list;
+      var idx = Math.floor(rng() * candidates.length);
+      if (idx >= candidates.length) idx = candidates.length - 1;
+      return candidates[idx];
+    }
+
     function spawnNextRing() {
       localRingCount += 1;
       var isGolden = (localRingCount % GOLDEN_EVERY === 0);
-      var shrinkDur = getShrinkDuration(elapsed);
-      var speed = (R_START - R_TARGET) / shrinkDur;
+      var shapeObj = pickRandomExcluding(SHAPES, lastShapeKey);
+      var pulseObj = pickRandomExcluding(PULSE_STYLES, lastPulseKey);
+      lastShapeKey = shapeObj.key;
+      lastPulseKey = pulseObj.key;
+
+      var baseDur = getShrinkDuration(elapsed);
+      var shrinkDur = baseDur * pulseObj.durMult;
       activeRing = {
         index: localRingCount,
         r: R_START,
         prevR: R_START,
-        speed: speed,
+        progress: 0,
+        maxCurved: 0,
         shrinkDur: shrinkDur,
+        shapeType: shapeObj.key,
+        pulseStyle: pulseObj.key,
         isGolden: isGolden,
         colorIndex: localRingCount % 2,
         age: 0
       };
     }
 
-    function spawnShockRing(rStart, rEnd, color, thick, dur) {
+    function spawnShockRing(rStart, rEnd, color, thick, dur, shapeType) {
       shockRings.push({
         r: rStart,
         rStart: rStart,
@@ -445,7 +638,8 @@
         color: color,
         thick: thick || 4,
         life: dur || 0.36,
-        maxLife: dur || 0.36
+        maxLife: dur || 0.36,
+        shapeType: shapeType || 'circle'
       });
       if (shockRings.length > 10) shockRings.shift();
     }
@@ -495,9 +689,10 @@
       }
     }
 
-    function triggerLocalBeatFeedback(grade, pts, isGolden, st, hitRadius) {
+    function triggerLocalBeatFeedback(grade, pts, isGolden, st, hitRadius, shapeType) {
       var popText = '';
       var popColor = '#00FF9D';
+      var beatShape = shapeType || 'circle';
 
       if (grade === 'perfect') {
         lastGrade = 'perfect';
@@ -515,9 +710,9 @@
         screenFlash = isGolden ? 0.55 : 0.26;
         screenFlashColor = lastGradeColor;
 
-        spawnShockRing(R_TARGET, R_TARGET + 66, lastGradeColor, 6, 0.38);
+        spawnShockRing(R_TARGET, R_TARGET + 66, lastGradeColor, 6, 0.38, beatShape);
         if (isGolden) {
-          spawnShockRing(R_TARGET - 6, R_TARGET + 96, '#FF9933', 4, 0.48);
+          spawnShockRing(R_TARGET - 6, R_TARGET + 96, '#FF9933', 4, 0.48, beatShape);
         }
         spawnRingSparks(R_TARGET, lastGradeColor, isGolden ? 20 : 14);
         boostEqualizer(isGolden ? 1.0 : 0.88, false);
@@ -550,7 +745,7 @@
         screenFlash = 0.16;
         screenFlashColor = lastGradeColor;
 
-        spawnShockRing(hitRadius || R_TARGET, (hitRadius || R_TARGET) + 46, lastGradeColor, 4, 0.32);
+        spawnShockRing(hitRadius || R_TARGET, (hitRadius || R_TARGET) + 46, lastGradeColor, 4, 0.32, beatShape);
         spawnRingSparks(hitRadius || R_TARGET, lastGradeColor, isGolden ? 14 : 9);
         boostEqualizer(0.72, false);
 
@@ -579,7 +774,7 @@
         screenFlash = 0.65;
         screenFlashColor = '#FF3366';
 
-        spawnShockRing(Math.max(24, hitRadius || R_TARGET), Math.max(10, (hitRadius || R_TARGET) - 18), '#FF3366', 4, 0.28);
+        spawnShockRing(Math.max(24, hitRadius || R_TARGET), Math.max(10, (hitRadius || R_TARGET) - 18), '#FF3366', 4, 0.28, beatShape);
         spawnRingSparks(Math.max(28, hitRadius || R_TARGET), '#FF3366', 8);
         boostEqualizer(0.2, true);
 
@@ -648,8 +843,9 @@
         pts = PTS_MISS;
       }
 
+      var hitShape = activeRing ? activeRing.shapeType : 'circle';
       applyPlayerCardFX(st, grade, isGolden);
-      triggerLocalBeatFeedback(grade, pts, isGolden, st, hitRadius);
+      triggerLocalBeatFeedback(grade, pts, isGolden, st, hitRadius, hitShape);
 
       if (isHost) {
         if (typeof api.addScore === 'function') {
@@ -743,6 +939,8 @@
       currentTimeLeft = duration;
       lastLocalInputTime = -1;
       localRingCount = 0;
+      lastShapeKey = null;
+      lastPulseKey = null;
       lastGrade = 'ready';
       lastGradeText = 'HAZIR!';
       lastGradeSub = 'DOKUN & YAKALA';
@@ -793,14 +991,24 @@
       if (corePulse > 0) corePulse = Math.max(0, corePulse - safeDt * 3.4);
       if (calloutTimer > 0) calloutTimer = Math.max(0, calloutTimer - safeDt);
 
-      // Update active shrinking ring
+      // Update active shrinking pulse using its rhythm curve (progress 0 -> 1.35, 1.0 == R_TARGET)
       if (currentTimeLeft > 0 && activeRing) {
         activeRing.prevR = activeRing.r;
         activeRing.age += safeDt;
-        activeRing.r -= activeRing.speed * safeDt;
+        activeRing.progress += safeDt / activeRing.shrinkDur;
+
+        var rawCurved = evalPulseCurve(activeRing.pulseStyle, activeRing.progress);
+        if (activeRing.pulseStyle === 'heartbeat') {
+          if (rawCurved < activeRing.maxCurved) {
+            rawCurved = activeRing.maxCurved;
+          } else {
+            activeRing.maxCurved = rawCurved;
+          }
+        }
+        activeRing.r = R_START - (R_START - R_TARGET) * rawCurved;
 
         // Passed through center target window without tap -> miss
-        if (activeRing.r < R_MISS_LIMIT) {
+        if (activeRing.r < R_MISS_LIMIT || activeRing.progress >= 1.35) {
           resolveLocalBeat('miss', activeRing.isGolden, activeRing.r);
         }
       }
@@ -1087,7 +1295,8 @@
         for (var s = 0; s < segCount; s++) {
           var sy = baseY - (s + 1) * (segH + segGap);
           var ratio = s / Math.max(1, maxSegs - 1);
-          var segColor = '#B366FF';
+          var activeShapeCol = activeRing ? getShapeObj(activeRing.shapeType).color : '#B366FF';
+          var segColor = activeShapeCol;
           if (screenFlash > 0.25 && screenFlashColor === '#FF3366') {
             segColor = '#FF3366';
           } else if (activeRing && activeRing.isGolden) {
@@ -1109,54 +1318,57 @@
       }
     }
 
-    function renderTargetZone(ctx, inPerfect, inGood, isGolden) {
+    function renderTargetZone(ctx, inPerfect, inGood, isGolden, shapeObj) {
+      var shapeType = shapeObj ? shapeObj.key : 'circle';
+      var shapeCol = shapeObj ? shapeObj.color : '#B366FF';
+
       // Crosshair laser guide rails inside arena
-      ctx.fillStyle = 'rgba(179, 102, 255, 0.14)';
-      ctx.fillRect(CORE_CX - 1, ARENA_Y + 28, 2, ARENA_H - 76);
+      ctx.fillStyle = hexToRgba(isGolden ? '#FFE600' : shapeCol, 0.14);
+      ctx.fillRect(CORE_CX - 1, ARENA_Y + 46, 2, ARENA_H - 94);
       ctx.fillRect(ARENA_X + 16, CORE_CY - 1, ARENA_W - 32, 2);
 
-      // Subtle outer reference ring at R_START
+      // Subtle outer reference shape at R_START
       ctx.save();
       ctx.globalAlpha = 0.22;
-      drawPixelCircle(ctx, CORE_CX, CORE_CY, R_START, 2, isGolden ? '#FFE600' : '#4C5696');
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, R_START, 2, isGolden ? '#FFE600' : shapeCol, 0);
       ctx.restore();
 
-      // +-10px bright neon target band around R_TARGET (42px .. 62px)
+      // +-10px bright neon target band around R_TARGET (42px .. 62px) in active shape
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(CORE_CX, CORE_CY, R_TARGET, 0, Math.PI * 2);
+      traceShapePath(ctx, shapeType, CORE_CX, CORE_CY, R_TARGET, 0);
       ctx.lineWidth = R_BAND_HALF * 2;
+      ctx.lineJoin = 'bevel';
       if (inPerfect) {
         ctx.strokeStyle = isGolden ? 'rgba(255, 230, 0, 0.28)' : 'rgba(0, 255, 157, 0.26)';
       } else if (inGood) {
-        ctx.strokeStyle = isGolden ? 'rgba(255, 153, 51, 0.20)' : 'rgba(0, 240, 255, 0.18)';
+        ctx.strokeStyle = isGolden ? 'rgba(255, 153, 51, 0.20)' : hexToRgba(shapeCol, 0.22);
       } else {
-        ctx.strokeStyle = isGolden ? 'rgba(255, 230, 0, 0.11)' : 'rgba(179, 102, 255, 0.13)';
+        ctx.strokeStyle = isGolden ? 'rgba(255, 230, 0, 0.11)' : hexToRgba(shapeCol, 0.13);
       }
       ctx.stroke();
       ctx.restore();
 
-      // Outer and inner +-10px band borders (pixel circles)
+      // Outer and inner +-10px band borders (pixel-stepped polygons)
       var bandEdgeCol = inPerfect
         ? (isGolden ? '#FFE600' : '#00FF9D')
-        : (inGood ? '#00F0FF' : '#4F5AA6');
+        : (inGood ? '#00F0FF' : shapeCol);
       ctx.save();
-      ctx.globalAlpha = inPerfect ? 0.85 : 0.45;
-      drawPixelCircle(ctx, CORE_CX, CORE_CY, R_TARGET + R_BAND_HALF, 2, bandEdgeCol);
-      drawPixelCircle(ctx, CORE_CX, CORE_CY, R_TARGET - R_BAND_HALF, 2, bandEdgeCol);
+      ctx.globalAlpha = inPerfect ? 0.88 : 0.45;
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, R_TARGET + R_BAND_HALF, 2, bandEdgeCol, 0);
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, R_TARGET - R_BAND_HALF, 2, bandEdgeCol, 0);
       ctx.restore();
 
-      // Fixed crisp pixel target ring at R_TARGET = 52px
+      // Fixed crisp pixel target frame at R_TARGET = 52px
       var targetCol = inPerfect
         ? (isGolden ? '#FFE600' : '#00FF9D')
         : (inGood ? '#00F0FF' : '#FFFFFF');
-      drawPixelCircle(ctx, CORE_CX, CORE_CY, R_TARGET, 6, '#0B0C18');
-      drawPixelCircle(ctx, CORE_CX, CORE_CY, R_TARGET, 4, targetCol);
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, R_TARGET, 6, '#0B0C18', 0);
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, R_TARGET, 4, targetCol, 0);
 
       // 4 directional pixel alignment notches (Top, Bottom, Left, Right)
       var notchCol = inPerfect
         ? (isGolden ? '#FFE600' : '#00FF9D')
-        : (inGood ? '#00F0FF' : '#B366FF');
+        : (inGood ? '#00F0FF' : shapeCol);
 
       // Top notch
       ctx.fillStyle = '#0B0C18';
@@ -1187,87 +1399,128 @@
       ctx.fillRect(CORE_CX + R_TARGET + 9, CORE_CY - 4, 4, 8);
     }
 
-    function renderCenterCore(ctx, isGolden, inPerfect) {
+    function renderCenterCore(ctx, isGolden, inPerfect, shapeObj) {
+      var shapeType = shapeObj ? shapeObj.key : 'circle';
+      var shapeCol = shapeObj ? shapeObj.color : '#B366FF';
       var beatScale = 1 + 0.08 * Math.sin(animTime * 8.5) + corePulse * 0.22;
-      var boxSize = Math.round(48 * beatScale);
-      var half = Math.round(boxSize / 2);
+      var coreR = Math.round(28 * beatScale);
 
       var borderCol = corePulse > 0.2
         ? coreFlashColor
-        : (isGolden ? '#FFE600' : (inPerfect ? '#00FF9D' : '#B366FF'));
-      var fillCol = isGolden ? '#2B2214' : '#181A38';
+        : (isGolden ? '#FFE600' : (inPerfect ? '#00FF9D' : shapeCol));
+      var fillCol = isGolden ? '#2B2214' : '#161836';
 
-      // Octagonal-feel double pixel core housing
-      drawBox(ctx, CORE_CX - half, CORE_CY - half, boxSize, boxSize, fillCol, borderCol, '#0B0C18');
+      // Morphing geometric core emblem backing (drop shadow + dark neon fill)
+      ctx.save();
+      traceShapePath(ctx, shapeType, CORE_CX + 2, CORE_CY + 3, coreR + 2, 0);
+      ctx.fillStyle = '#090A14';
+      ctx.fill();
 
-      // Inner neon corners
-      ctx.fillStyle = borderCol;
-      ctx.fillRect(CORE_CX - half + 4, CORE_CY - half + 4, 4, 4);
-      ctx.fillRect(CORE_CX + half - 8, CORE_CY - half + 4, 4, 4);
-      ctx.fillRect(CORE_CX - half + 4, CORE_CY + half - 8, 4, 4);
-      ctx.fillRect(CORE_CX + half - 8, CORE_CY + half - 8, 4, 4);
+      traceShapePath(ctx, shapeType, CORE_CX, CORE_CY, coreR, 0);
+      ctx.fillStyle = fillCol;
+      ctx.fill();
+      ctx.restore();
 
-      // Music note sprite centered inside core
+      // Inner geometric emblem halo in the active shape
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, Math.round(coreR * 0.68), 2, isGolden ? '#FFE600' : shapeCol, 0);
+      ctx.restore();
+
+      // Crisp 32-bit pixel outline for the morphing core shape
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, coreR, 6, '#0B0C18', 0);
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, coreR, 4, borderCol, 0);
+
+      // Music note sprite centered inside geometric core emblem
       var sprite = isGolden ? SPRITE_NOTE_GOLD : SPRITE_NOTE;
-      var sprScale = 3;
-      drawSprite(ctx, sprite, CORE_CX - 18, CORE_CY - 17, sprScale);
+      var sprScale = 2;
+      drawSprite(ctx, sprite, CORE_CX - 12, CORE_CY - 12, sprScale);
     }
 
-    function renderShrinkingRing(ctx) {
+    function renderShrinkingRing(ctx, shapeObj) {
       if (!activeRing) return;
       var r = activeRing.r;
       var isGolden = activeRing.isGolden;
+      var shapeType = activeRing.shapeType || (shapeObj ? shapeObj.key : 'circle');
+      var sObj = shapeObj || getShapeObj(shapeType);
 
-      var mainColor;
-      var innerColor;
-      if (isGolden) {
-        mainColor = '#FFE600';
-        innerColor = '#FFFCE0';
-      } else if (activeRing.colorIndex === 0) {
-        mainColor = '#00F0FF';
-        innerColor = '#D6FCFF';
-      } else {
-        mainColor = '#B366FF';
-        innerColor = '#F0DCFF';
-      }
+      var mainColor = isGolden ? '#FFE600' : sObj.color;
+      var innerColor = isGolden ? '#FFFCE0' : sObj.innerColor;
 
-      // Faint trailing echo ring just outside current radius for crisp motion clarity
-      var trailR = Math.min(R_START, r + 6);
+      // Faint trailing echo polygon just outside current radius for crisp motion clarity
+      var trailR = Math.min(R_START, Math.max(r + 6, activeRing.prevR));
       ctx.save();
       ctx.globalAlpha = 0.28;
-      drawPixelCircle(ctx, CORE_CX, CORE_CY, trailR, 4, mainColor);
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, trailR, 4, mainColor, 0);
       ctx.restore();
 
-      // Main dark pixel outline + neon ring + inner bright core
-      drawPixelCircle(ctx, CORE_CX, CORE_CY, r, 10, '#0B0C18');
-      drawPixelCircle(ctx, CORE_CX, CORE_CY, r, 6, mainColor);
-      drawPixelCircle(ctx, CORE_CX, CORE_CY, r, 2, innerColor);
+      // Main dark pixel outline + neon polygon pulse + inner bright core
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, r, 10, '#0B0C18', 0);
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, r, 6, mainColor, 0);
+      drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, r, 2, innerColor, 0);
 
-      // Orbiting sparkles on Golden Pulse Ring
+      // Orbiting / vertex sparkles on Golden Pulse
       if (isGolden) {
-        for (var k = 0; k < 4; k++) {
-          var ang = animTime * 3.6 + (Math.PI / 2) * k;
-          var sx = Math.round(CORE_CX + Math.cos(ang) * r) - 7;
-          var sy = Math.round(CORE_CY + Math.sin(ang) * r) - 7;
-          drawSprite(ctx, SPRITE_STAR, sx, sy, 2);
+        if (shapeType === 'circle') {
+          for (var k = 0; k < 4; k++) {
+            var ang = animTime * 3.6 + (Math.PI / 2) * k;
+            var sx = Math.round(CORE_CX + Math.cos(ang) * r) - 7;
+            var sy = Math.round(CORE_CY + Math.sin(ang) * r) - 7;
+            drawSprite(ctx, SPRITE_STAR, sx, sy, 2);
+          }
+        } else {
+          var verts = getShapeVertices(shapeType, CORE_CX, CORE_CY, r, 0);
+          var stepV = shapeType === 'star' ? 2 : 1;
+          for (var v = 0; v < verts.length; v += stepV) {
+            drawSprite(ctx, SPRITE_STAR, Math.round(verts[v].x) - 7, Math.round(verts[v].y) - 7, 2);
+          }
         }
       }
     }
 
+    function renderBeatBadge(ctx, shapeObj, pulseObj, isGolden) {
+      var badgeW = 256;
+      var badgeH = 20;
+      var badgeX = Math.round(CORE_CX - badgeW / 2);
+      var badgeY = ARENA_Y + 23;
+      var borderCol = isGolden ? '#FFE600' : shapeObj.color;
+      var labelStr = shapeObj.icon + ' ' + shapeObj.label + '  \u2022  ' + pulseObj.label;
+
+      drawBox(ctx, badgeX, badgeY, badgeW, badgeH, '#0D0F24', borderCol, '#070812');
+
+      // Pixel side pips
+      ctx.fillStyle = borderCol;
+      ctx.fillRect(badgeX + 6, badgeY + 8, 4, 4);
+      ctx.fillRect(badgeX + badgeW - 10, badgeY + 8, 4, 4);
+
+      drawText(
+        ctx,
+        labelStr,
+        CORE_CX,
+        badgeY + 6,
+        9,
+        isGolden ? '#FFE600' : '#FFFFFF',
+        'center',
+        '#0B0C18'
+      );
+    }
+
     function renderArena(ctx) {
       var isGolden = !!(activeRing && activeRing.isGolden);
+      var shapeObj = getShapeObj(activeRing ? activeRing.shapeType : 'circle');
+      var pulseObj = getPulseStyleObj(activeRing ? activeRing.pulseStyle : 'standard');
       var dist = activeRing ? Math.abs(activeRing.r - R_TARGET) : 999;
       var inPerfect = dist <= PERFECT_WINDOW;
       var inGood = dist <= GOOD_WINDOW;
 
       var arenaBorder = isGolden
         ? '#FFE600'
-        : (inPerfect ? '#00FF9D' : '#5844A8');
+        : (inPerfect ? '#00FF9D' : shapeObj.color);
 
       drawBox(ctx, ARENA_X, ARENA_Y, ARENA_W, ARENA_H, '#13152B', arenaBorder, '#090A14');
 
       // Top status strip inside arena
-      var ringNumStr = 'HALKA #' + (activeRing ? activeRing.index : 1);
+      var ringNumStr = 'NABIZ #' + (activeRing ? activeRing.index : 1);
       drawText(ctx, ringNumStr, ARENA_X + 10, ARENA_Y + 8, 9, '#9AA6D6', 'left', '#0B0C18');
 
       if (isGolden) {
@@ -1296,27 +1549,30 @@
         );
       }
 
-      // Live pixel equalizer along arena floor (behind shrinking ring)
+      // Live pixel equalizer along arena floor (behind shrinking shape)
       renderEqualizer(ctx);
 
-      // Fixed target frame, +-10px glow band & 4 alignment notches
-      renderTargetZone(ctx, inPerfect, inGood, isGolden);
+      // Fixed target frame, +-10px glow band & 4 alignment notches in active shape
+      renderTargetZone(ctx, inPerfect, inGood, isGolden, shapeObj);
 
-      // Expanding hit shockwaves
+      // Expanding hit shockwaves in their beat's shape
       for (var i = 0; i < shockRings.length; i++) {
         var sr = shockRings[i];
         var alpha = clamp(sr.life / sr.maxLife, 0, 1);
         ctx.save();
         ctx.globalAlpha = alpha * 0.9;
-        drawPixelCircle(ctx, CORE_CX, CORE_CY, sr.r, sr.thick, sr.color);
+        drawPixelShape(ctx, sr.shapeType || 'circle', CORE_CX, CORE_CY, sr.r, sr.thick, sr.color, 0);
         ctx.restore();
       }
 
-      // Active shrinking neon pixel ring
-      renderShrinkingRing(ctx);
+      // Active shrinking neon pixel polygon pulse
+      renderShrinkingRing(ctx, shapeObj);
 
-      // Center 32-bit pixel rhythm core
-      renderCenterCore(ctx, isGolden, inPerfect);
+      // Center 32-bit morphing geometric rhythm core
+      renderCenterCore(ctx, isGolden, inPerfect, shapeObj);
+
+      // Sleek active shape + pulse style badge above arena center
+      renderBeatBadge(ctx, shapeObj, pulseObj, isGolden);
 
       // Pixel sparks
       for (var p = 0; p < sparks.length; p++) {
@@ -1329,10 +1585,10 @@
         ctx.restore();
       }
 
-      // Floating hit callout inside arena (well above numeric popup)
+      // Floating hit callout inside arena (well above numeric popup, below beat badge)
       if (calloutTimer > 0 && calloutText) {
         var prog = 1 - calloutTimer / calloutMax;
-        var cy = Math.round(CORE_CY - 96 - prog * 14);
+        var cy = Math.round(CORE_CY - 88 - prog * 12);
         ctx.save();
         ctx.globalAlpha = clamp(calloutTimer / (calloutMax * 0.45), 0, 1);
         drawText(ctx, calloutText, CORE_CX, cy, 13, calloutColor, 'center', '#0B0C18');

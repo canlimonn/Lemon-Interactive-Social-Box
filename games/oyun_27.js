@@ -17,11 +17,11 @@
   var LOGICAL_W = 360;
   var LOGICAL_H = 640;
 
-  // Round & timing constants (4 rounds x ~12s = 48s inside 50s match)
+  // Round & timing constants (turn-based: 4 rounds with relaxed timers)
   var TOTAL_ROUNDS = 4;
-  var PREP_DURATION = 5.0;
-  var DECIDE_DURATION = 5.0;
-  var REVEAL_DURATION = 2.0;
+  var PREP_DURATION = 18.0;
+  var DECIDE_DURATION = 16.0;
+  var REVEAL_DURATION = 3.8;
   var MATCH_END_DURATION = 1.4;
 
   // Scoring rules
@@ -420,6 +420,7 @@
     var lastRoundChefGain = 0;
     var lastRoundDeltas = {}; // { [playerId]: number }
     var revealAnim = 0;
+    var prepEarlyTimer = 0;
     var decideEarlyTimer = 0;
     var lastRevealedRound = 0;
     var lastTickSec = -1;
@@ -732,6 +733,7 @@
 
     function beginRound(rNum) {
       roundNum = rNum;
+      if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundNum, TOTAL_ROUNDS);
       phase = 'prep';
       phaseDuration = PREP_DURATION;
       phaseTimer = PREP_DURATION;
@@ -741,6 +743,7 @@
       revealResults = null;
       lastRoundChefGain = 0;
       localChoice = null;
+      prepEarlyTimer = 0;
       decideEarlyTimer = 0;
       revealAnim = 0;
       hostChoices = {};
@@ -778,6 +781,7 @@
       decidedMap = {};
       hostChoices = {};
       hostPhaseElapsed = 0;
+      prepEarlyTimer = 0;
       decideEarlyTimer = 0;
       localChoice = null;
       lastTickSec = -1;
@@ -983,7 +987,16 @@
         }
       }
       chefSubmitted = true;
-      enterDecidePhase();
+      prepEarlyTimer = 0.7;
+      api.sendPrivate(chefId, {
+        role: 'chef',
+        round: roundNum,
+        phase: 'prep',
+        chefId: chefId,
+        secretPlates: cloneSecretPlates(hostSecretPlates),
+        locked: true
+      });
+      api.broadcastPublic(buildPublicSnapshot());
     }
 
     function hostHandleTasterChoice(pid, choice) {
@@ -1006,7 +1019,7 @@
         }
       }
       if (allDone && decideEarlyTimer <= 0) {
-        decideEarlyTimer = 0.38;
+        decideEarlyTimer = 0.7;
       }
     }
 
@@ -1659,9 +1672,11 @@
           beginRound(1);
         } else {
           // Guest waits for Host's initial onPublicData & onPrivateData
+          roundNum = 1;
           phase = 'prep';
           phaseDuration = PREP_DURATION;
           phaseTimer = PREP_DURATION;
+          if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundNum, TOTAL_ROUNDS);
         }
       },
 
@@ -1670,7 +1685,7 @@
         animTime += dt;
 
         // Tick countdown SFX on last 2 seconds of active phases
-        if (phase === 'prep' || phase === 'decide') {
+        if ((phase === 'prep' && !chefSubmitted) || (phase === 'decide' && decideEarlyTimer <= 0)) {
           var ceilSec = Math.ceil(phaseTimer);
           if (ceilSec <= 2 && ceilSec >= 1 && ceilSec !== lastTickSec) {
             lastTickSec = ceilSec;
@@ -1696,10 +1711,17 @@
           var chefPlayer = getPlayerById(chefId);
           if (chefPlayer && chefPlayer.isBot && !hostBotChefDone && hostPhaseElapsed >= hostBotChefReadyAt) {
             hostBotChefDone = true;
-            enterDecidePhase();
-            return;
+            chefSubmitted = true;
+            prepEarlyTimer = 0.7;
+            api.broadcastPublic(buildPublicSnapshot());
           }
-          if (phaseTimer <= 0) {
+          if (prepEarlyTimer > 0) {
+            prepEarlyTimer -= dt;
+            if (prepEarlyTimer <= 0) {
+              enterDecidePhase();
+              return;
+            }
+          } else if (phaseTimer <= 0) {
             enterDecidePhase();
             return;
           }
@@ -1731,7 +1753,7 @@
           }
         } else if (phase === 'reveal') {
           if (phaseTimer <= 0) {
-            if (roundNum < TOTAL_ROUNDS && timeLeft > 3.0) {
+            if (roundNum < TOTAL_ROUNDS) {
               beginRound(roundNum + 1);
             } else {
               phase = 'match_end';
@@ -1900,6 +1922,7 @@
           localChoice = null;
           revealResults = null;
           revealAnim = 0;
+          if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundNum, TOTAL_ROUNDS);
         }
 
         if (phase === 'decide' && prevPhase !== 'decide') {
@@ -1952,6 +1975,8 @@
       genre: GAME_GENRE,
       category: GAME_CATEGORY,
       duration: GAME_DURATION,
+      turnBased: true,
+      totalRounds: 4,
       accent: GAME_ACCENT,
       ruleText: GAME_RULE,
       create: createGame

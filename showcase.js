@@ -491,8 +491,148 @@
       controls: 'Saldırgansan hedefe dokunup güç vererek fırlat; Savunmacıysan kalkanı sola/sağa sürükle.',
       scoring: 'Çekirdek isabeti +22, kalkan savunması +14 puan.',
       tip: 'Savunmacı kalkanı bir köşeye kaydığında hemen karşı açıya yüksek eğimli atış yap!'
+    },
+    {
+      id: 'maskeli-balo',
+      number: '41',
+      title: 'Maskeli Balo',
+      genre: 'Blöf',
+      duration: 60,
+      turnBased: true,
+      totalRounds: 4,
+      accent: '#FF3366',
+      goal: 'Gizli balo dans kuralına uyarak 3 pistten birinde sinyal bırak; kuralı bilmeyen Sahte Maskeyi tespit edip oyla!',
+      controls: '1. fazda pist kartına dokunarak dans sinyali ver; 2. fazda şüpheli oyuncunun maskesine dokunup oyla.',
+      scoring: 'Doğru oy +25 puan; yakalanmayan Sahte Maske +35 puan alır.',
+      tip: 'Üç oyuncunun uyumlu dans pisti örüntüsünü okuyup tek başına sapan sahte maskeyi yakala!'
+    },
+    {
+      id: 'miknatis-kutbu',
+      number: '42',
+      title: 'Mıknatıs Kutbu',
+      genre: 'Fizik',
+      duration: 45,
+      accent: '#00F0FF',
+      goal: 'Manyetik arenada kutbunu KUZEY (Kırmızı) ve GÜNEY (Mavi) arasında anlık çevir; altın enerji kürelerini çek, plazma mayınlarını it!',
+      controls: 'Ekrana veya dev KUTUP ÇEVİR düğmesine dokun (Klavye: Space). Zıt kutup çeker, aynı kutup iter!',
+      scoring: 'Altın enerji küresi +14 (+kombo), Süper Çekirdek +25; plazma mayını çarpışması -12 puan.',
+      tip: 'Küre yaklaşırken zıt kutupta kal, mayın yaklaştığı an tek dokunuşla aynı kutba geçip onu savur!'
+    },
+    {
+      id: 'ses-mikseri',
+      number: '43',
+      title: 'Ses Mikseri',
+      genre: 'Parti',
+      duration: 45,
+      accent: '#B366FF',
+      goal: 'DJ kabininde 3 dikey neon fader sürgüsünü (BAS, SYNTH, TİZ) sahnedeki canlı hedef dalga formuna eşleştirip DROP kilitle!',
+      controls: '3 sürgüyü yukarı/aşağı parmakla sürükle, dalga yeşil hizaya oturunca DROP! tuşuna bas.',
+      scoring: 'Kusursuz eşleşme +30 (+seri bonusu), yakın eşleşme +15; bozuk drop -6 puan.',
+      tip: 'Önce büyük dalga genliği için BAS sürgüsünü, sonra SYNTH ve TİZ ince ayarını oturt!'
+    },
+    {
+      id: 'lazer-aynalari',
+      number: '44',
+      title: 'Lazer Aynaları',
+      genre: 'Strateji',
+      duration: 60,
+      turnBased: true,
+      totalRounds: 5,
+      accent: '#00FF9D',
+      goal: '5x5 optik ızgaradaki açılı aynaları (/ ve \\) döndürerek lazer ışınını kristallerden sektirip kendi renkli alıcına ulaştır!',
+      controls: 'Izgaradaki aynalara dokunarak 90° çevir (tur başına 2 çevirme hakkı) ve ATEŞLE ✓ tuşuna bas.',
+      scoring: 'Kendi alıcına isabet +30, yol üstündeki her kristal +10 puan; rakip alıcısına yönlendirirsen rakip kazanır!',
+      tip: 'Çıkış lazerinin ilk aynasını değiştirmek ışının tüm rotasını tek hamlede lehine çevirir!'
+    },
+    {
+      id: 'asansor-panik',
+      number: '45',
+      title: 'Asansör Panik',
+      genre: 'Refleks',
+      duration: 40,
+      accent: '#FFE600',
+      goal: 'Hızla inen cam asansörde hedef katta kapı açıldığı salisede in; kopan halat veya aşırı yük alarmında ACİL FREN çek!',
+      controls: 'Hedef katta KAPI AÇILDIğında İN! tuşuna, kırmızı halat alarmında ACİL FREN koluna dokun.',
+      scoring: 'Hızlı iniş +22 (+refleks bonusu), doğru fren kurtarışı +20; yanlış katta basmak -12 puan.',
+      tip: 'Kat rakamı hedefe 2 kala hazırlan ama kırmızı halat ikonu yanarsa önce mutlaka frene bas!'
+    },
+    {
+      id: 'bavul-tartisi',
+      number: '46',
+      title: 'Bavul Tartısı',
+      genre: 'Blöf',
+      duration: 60,
+      turnBased: true,
+      totalRounds: 4,
+      accent: '#FF9933',
+      goal: 'Havalimanı tartısında gizli kilolu eşyalarını 20 kg limitini aşmadan bavula ekle; sınırın aşılacağını sezersen ALARM çal!',
+      controls: 'Gizli elinden bir eşya kartı seçip EKLE veya şüpheleniyorsan ALARM! düğmesine dokun.',
+      scoring: 'Limit altında en ağır eşya +25, doğru alarm +25; 20 kg eşiğini patlatan oyuncu -18 puan!',
+      tip: 'Önceki oyuncuların rahatça eklediği turlarda küçük ağırlık saklayıp kritik turda alarm pususu kur!'
+    },
+    {
+      id: 'ruzgar-yelkeni',
+      number: '47',
+      title: 'Rüzgâr Yelkeni',
+      genre: 'Fizik',
+      duration: 45,
+      accent: '#00F0FF',
+      goal: 'Takımada parkurunda yelken açısını parmakla döndürerek sürekli yön değiştiren rüzgârı yakala ve şamandıraları ilk dön!',
+      controls: 'Alt yelken kadranını sola/sağa sürükleyerek yelkeni yeşil rüzgâr açısına oturt, girdaplardan kaç.',
+      scoring: 'Her geçilen deniz feneri şamandırası +22, rüzgâr hız patlaması +8; girdap çarpışı -8 puan.',
+      tip: 'Rüzgâr oku yön değiştirmeden 1 saniye önce titreşir; yelkeni şimdiden yeni açıya çevir!'
+    },
+    {
+      id: 'golge-kuklasi',
+      number: '48',
+      title: 'Gölge Kuklası',
+      genre: 'Parti',
+      duration: 45,
+      accent: '#FFE600',
+      goal: 'Projektör perdesindeki hedef hayvan veya eşya gölgesini oluşturmak için 3 eklemli piksel kukla kolunu doğru açılara oturt!',
+      controls: 'Sol kol, gövde/baş ve sağ kol düğümlerini parmakla sürükle; %88 üstü eşleşmede otomatik kilitlenir!',
+      scoring: 'Her tamamlanan gölge silüeti +28 (+hız bonusu); art arda seri +8 ek puan.',
+      tip: 'Perdedeki yarı saydam hedef kılavuzun köşe çıkıntılarına önce iki kolu, sonra baş açısını oturt!'
+    },
+    {
+      id: 'enerji-sebekesi',
+      number: '49',
+      title: 'Enerji Şebekesi',
+      genre: 'Strateji',
+      duration: 60,
+      turnBased: true,
+      totalRounds: 5,
+      accent: '#00FF9D',
+      goal: '5 turda 4 siber mahalleye gizlice güç dağıt; kapasiteyi aşan mahallede elektrik kesilir, dengeli mahallelerde lider ödülü toplar!',
+      controls: 'Mahalle kartlarına dokunarak 10 birimlik enerjini bölüştür ve ŞEBEKEYİ KİLİTLE ✓ tuşuna bas.',
+      scoring: 'Dengeli mahallede en yüksek güç +28, 2. +12; aşırı yüklenip çöken mahalledeki tüm oyuncular 0 puan!',
+      tip: 'Yüksek ödüllü merkeze herkes yüklenebilir; 2 orta mahalleye dengeli enerji koymak istikrarlı puan getirir!'
+    },
+    {
+      id: 'karanlik-labirent',
+      number: '50',
+      title: 'Karanlık Labirent',
+      genre: 'Refleks',
+      duration: 45,
+      accent: '#B366FF',
+      goal: 'Karanlık sonar mağarasında ses dalgası yayarak 1.2 sn parlayan duvarları oku; sahte yankı tuzaklarından kaçıp gerçek kristale ulaş!',
+      controls: 'Hareket için yön/hedef noktaya sürükle; etrafı aydınlatmak için SONAR PİNG düğmesine dokun (Klavye: Oklar + Space).',
+      scoring: 'Gerçek enerji kristali +25 (+seri), hızlı keşif +10; sahte kırmızı yankı tuzağı -12 puan.',
+      tip: 'Gerçek kristaller sonar dalgasında altın parlar, sahte yankılar kısa kırmızı titreşim verir!'
     }
   ];
+
+  var TURN_BASED_ROUNDS = {
+    '04': 6, '17': 6, '21': 4, '23': 5, '24': 4, '27': 4, '33': 4, '39': 4,
+    '41': 4, '44': 5, '46': 4, '49': 5
+  };
+  for (var tbi = 0; tbi < GAME_GUIDES.length; tbi++) {
+    var tbRounds = TURN_BASED_ROUNDS[GAME_GUIDES[tbi].number];
+    if (tbRounds) {
+      GAME_GUIDES[tbi].turnBased = true;
+      GAME_GUIDES[tbi].totalRounds = tbRounds;
+    }
+  }
 
   // Lookup helpers
   var GUIDE_BY_ID = {};
@@ -536,13 +676,24 @@
     function bg(topCol, botCol, gridCol) {
       p(0, 0, 40, 24, topCol);
       p(0, 12, 40, 12, botCol);
-      p(0, 10, 40, 2, topCol);
+      // 32-bit pixel checkerboard dither horizon transition
+      for (var dx = 0; dx < 40; dx += 2) {
+        p(dx, 10, 1, 1, botCol);
+        p(dx + 1, 11, 1, 1, botCol);
+        p(dx, 12, 1, 1, topCol);
+        p(dx + 1, 13, 1, 1, topCol);
+      }
       if (gridCol) {
         for (var x = 4; x < 40; x += 8) p(x, 0, 1, 24, gridCol);
         for (var y = 4; y < 24; y += 6) p(0, y, 40, 1, gridCol);
       }
-      p(0, 0, 40, 1, 'rgba(255,255,255,0.08)');
-      p(0, 23, 40, 1, 'rgba(0,0,0,0.45)');
+      // Subtle twinkling ambient dust pixels
+      p(2, 2, 1, 1, 'rgba(255,255,255,0.22)');
+      p(36, 3, 1, 1, 'rgba(255,255,255,0.18)');
+      p(6, 20, 1, 1, 'rgba(255,255,255,0.14)');
+      p(33, 19, 1, 1, 'rgba(255,255,255,0.16)');
+      p(0, 0, 40, 1, 'rgba(255,255,255,0.11)');
+      p(0, 23, 40, 1, 'rgba(0,0,0,0.48)');
     }
 
     function lemon(gx, gy) {
@@ -1327,6 +1478,229 @@
         p(20, 5, 2, 2, '#FFE600');
         break;
       }
+
+      case '41': { // Maskeli Balo (Venetian neon masquerade mask + 3 ballroom spotlights)
+        g.bg('#240B29', '#12071A', 'rgba(255,51,102,0.09)');
+        // 3 ballroom spotlight beams
+        p(4, 0, 8, 22, 'rgba(255,230,0,0.10)');
+        p(16, 0, 8, 22, 'rgba(0,240,255,0.12)');
+        p(28, 0, 8, 22, 'rgba(255,51,102,0.10)');
+        // Checker ballroom floor
+        for (var fx41 = 0; fx41 < 40; fx41 += 4) {
+          p(fx41, 19, 2, 5, '#2E1A42');
+          p(fx41 + 2, 19, 2, 5, '#190F29');
+        }
+        // Ornate pixel masquerade mask
+        p(8, 5, 24, 10, '#090A14');
+        p(9, 6, 22, 8, '#FF3366');
+        p(10, 6, 20, 2, '#FFE600');
+        p(11, 8, 6, 4, '#090A14');
+        p(23, 8, 6, 4, '#090A14');
+        p(13, 9, 2, 2, '#00F0FF');
+        p(25, 9, 2, 2, '#00F0FF');
+        p(18, 12, 4, 4, '#FFE600');
+        // Feather plume on left
+        p(5, 2, 5, 3, '#B366FF');
+        p(3, 4, 5, 3, '#00F0FF');
+        g.star(31, 2, '#FFE600');
+        break;
+      }
+
+      case '42': { // Mıknatıs Kutbu (Horseshoe magnet N/S + field lines + gold orb + spiky mine)
+        g.bg('#0B162C', '#070E1F', 'rgba(0,240,255,0.08)');
+        // Magnetic field rings
+        p(4, 3, 32, 1, 'rgba(0,240,255,0.22)');
+        p(4, 20, 32, 1, 'rgba(255,51,102,0.22)');
+        // U-Magnet center-left
+        p(9, 5, 14, 14, '#090A14');
+        p(10, 6, 12, 4, '#FF3366');
+        p(10, 14, 12, 4, '#00F0FF');
+        p(10, 9, 4, 6, '#7D8CC4');
+        p(18, 6, 4, 4, '#FFFFFF');
+        p(18, 14, 4, 4, '#FFFFFF');
+        // Attracted gold energy orb top-right
+        p(28, 4, 7, 7, '#FFE600');
+        p(29, 5, 5, 5, '#FFF9B8');
+        p(24, 7, 3, 1, '#FFE600');
+        // Repelled spiky plasma mine bottom-right
+        p(29, 15, 6, 6, '#FF3366');
+        p(30, 16, 4, 4, '#3B0F1F');
+        p(31, 17, 2, 2, '#FF9933');
+        p(24, 16, 3, 1, '#00F0FF');
+        break;
+      }
+
+      case '43': { // Ses Mikseri (Neon DJ console with 3 vertical faders + top live waveform)
+        g.bg('#180D2E', '#0D081C', 'rgba(179,102,255,0.08)');
+        // Top waveform oscilloscope
+        p(3, 2, 34, 8, '#090A14');
+        p(4, 3, 32, 6, '#121830');
+        var waveY43 = [6, 5, 4, 5, 7, 8, 6, 4, 3, 5, 7, 6, 4, 5, 6, 5];
+        for (var wx43 = 0; wx43 < waveY43.length; wx43++) {
+          p(5 + wx43 * 2, waveY43[wx43], 2, 1, '#00FF9D');
+        }
+        // 3 vertical fader channels
+        var fCols43 = ['#FF3366', '#00F0FF', '#FFE600'];
+        var fKnobs43 = [14, 17, 13];
+        for (var fi43 = 0; fi43 < 3; fi43++) {
+          var fx43 = 7 + fi43 * 11;
+          p(fx43, 11, 5, 11, '#090A14');
+          p(fx43 + 2, 12, 1, 9, '#3E4782');
+          p(fx43 - 1, fKnobs43[fi43], 7, 3, fCols43[fi43]);
+          p(fx43, fKnobs43[fi43] + 1, 5, 1, '#FFFFFF');
+        }
+        break;
+      }
+
+      case '44': { // Lazer Aynaları (Optical 5x5 grid with angled mirrors bouncing neon laser)
+        g.bg('#0B1D1D', '#071117', 'rgba(0,255,157,0.08)');
+        // Laser beam segments (horizontal -> vertical -> horizontal)
+        p(2, 6, 12, 2, '#00FF9D');
+        p(12, 6, 2, 11, '#00FF9D');
+        p(12, 16, 16, 2, '#00FF9D');
+        p(26, 8, 2, 10, '#00F0FF');
+        p(26, 8, 10, 2, '#00F0FF');
+        // Angled pixel mirrors
+        p(11, 4, 4, 4, '#FFFFFF');
+        p(12, 5, 2, 2, '#FFE600');
+        p(11, 15, 4, 4, '#FFFFFF');
+        p(12, 16, 2, 2, '#FFE600');
+        p(25, 15, 4, 4, '#FFFFFF');
+        p(25, 7, 4, 4, '#FFFFFF');
+        // Crystal gem along beam & receiver port
+        g.star(18, 14, '#FFE600');
+        p(34, 6, 5, 6, '#FF3366');
+        p(35, 7, 3, 4, '#FFE600');
+        break;
+      }
+
+      case '45': { // Asansör Panik (Skyscraper glass elevator shaft + cables + open doors + red alarm)
+        g.bg('#12152E', '#090B1A', 'rgba(255,230,0,0.06)');
+        // Left & right shaft rails
+        p(8, 0, 2, 24, '#3E4782');
+        p(30, 0, 2, 24, '#3E4782');
+        // Tension cable + spark
+        p(19, 0, 2, 6, '#98A2D4');
+        p(18, 3, 4, 2, '#FF3366');
+        // Glass elevator cabin
+        p(11, 6, 18, 15, '#090A14');
+        p(12, 7, 16, 13, '#253263');
+        // Sliding doors half open revealing golden floor glow
+        p(13, 9, 4, 10, '#00F0FF');
+        p(23, 9, 4, 10, '#00F0FF');
+        p(17, 9, 6, 10, '#FFE600');
+        p(18, 11, 4, 6, '#FFF9B8');
+        // Flashing red emergency brake lamp
+        p(33, 5, 5, 5, '#FF3366');
+        p(34, 6, 3, 3, '#FFFFFF');
+        break;
+      }
+
+      case '46': { // Bavul Tartısı (Airport digital scale + neon suitcase + weight bar + alarm)
+        g.bg('#1D172B', '#110D1C', 'rgba(255,153,51,0.08)');
+        // Scale base platform
+        p(6, 18, 28, 4, '#3E4782');
+        p(8, 19, 24, 2, '#00F0FF');
+        // Colorful hardshell suitcase
+        p(15, 4, 10, 3, '#98A2D4');
+        p(17, 5, 6, 2, '#1D172B');
+        p(10, 7, 20, 11, '#090A14');
+        p(11, 8, 18, 9, '#FF9933');
+        p(14, 8, 2, 9, '#FFE600');
+        p(24, 8, 2, 9, '#FFE600');
+        p(18, 11, 4, 3, '#FFFFFF');
+        // Weight overload gauge on right
+        p(33, 4, 4, 14, '#090A14');
+        p(34, 12, 2, 5, '#00FF9D');
+        p(34, 8, 2, 4, '#FFE600');
+        p(34, 5, 2, 3, '#FF3366');
+        break;
+      }
+
+      case '47': { // Rüzgâr Yelkeni (Neon sailboat catching wind arrows around lighthouse buoy)
+        g.bg('#0A223B', '#071529', 'rgba(0,240,255,0.09)');
+        // Ocean wave crests
+        p(2, 18, 10, 2, '#00B4D8');
+        p(16, 20, 12, 2, '#00F0FF');
+        p(30, 17, 8, 2, '#00B4D8');
+        // Wind streaks top-left
+        p(3, 4, 10, 1, '#FFFFFF');
+        p(5, 7, 12, 1, '#00FF9D');
+        p(2, 10, 8, 1, '#00F0FF');
+        // Pixel Sailboat
+        p(13, 15, 14, 4, '#FF3366');
+        p(15, 17, 10, 2, '#FFE600');
+        p(19, 5, 2, 10, '#F4F6FF');
+        p(21, 6, 7, 8, '#FFE600');
+        p(21, 7, 5, 6, '#FFF9B8');
+        // Lighthouse buoy on right
+        p(32, 8, 4, 9, '#FF3366');
+        p(32, 11, 4, 2, '#FFFFFF');
+        p(33, 6, 2, 2, '#FFE600');
+        break;
+      }
+
+      case '48': { // Gölge Kuklası (Bright projector screen + dark puppet silhouette + glowing joint dots)
+        g.bg('#261E0F', '#141008', 'rgba(255,230,0,0.08)');
+        // Illuminated theater screen
+        p(5, 2, 30, 19, '#090A14');
+        p(6, 3, 28, 17, '#FFE600');
+        p(7, 4, 26, 15, '#FFF5A6');
+        // Dark shadow puppet bird/rabbit silhouette
+        p(16, 5, 3, 6, '#121324');
+        p(21, 5, 3, 6, '#121324');
+        p(15, 10, 10, 6, '#121324');
+        p(10, 12, 6, 3, '#121324');
+        p(24, 12, 6, 3, '#121324');
+        p(17, 16, 6, 3, '#121324');
+        // Glowing cyan articulated control joints
+        p(11, 13, 2, 2, '#00F0FF');
+        p(19, 11, 2, 2, '#FF3366');
+        p(27, 13, 2, 2, '#00FF9D');
+        break;
+      }
+
+      case '49': { // Enerji Şebekesi (4 cyber city districts connected by neon power conduits)
+        g.bg('#0B1B24', '#070E18', 'rgba(0,255,157,0.07)');
+        // Central power core + conduits
+        p(17, 9, 6, 6, '#FFE600');
+        p(19, 11, 2, 2, '#FFFFFF');
+        p(9, 11, 8, 2, '#00FF9D');
+        p(23, 11, 8, 2, '#00F0FF');
+        p(19, 4, 2, 5, '#00FF9D');
+        p(19, 15, 2, 5, '#FF3366');
+        // 4 corner district blocks
+        p(3, 3, 10, 7, '#1B2E44');
+        p(4, 4, 8, 5, '#00FF9D');
+        p(27, 3, 10, 7, '#1B2E44');
+        p(28, 4, 8, 5, '#00F0FF');
+        p(3, 14, 10, 7, '#1B2E44');
+        p(4, 15, 8, 5, '#FFE600');
+        p(27, 14, 10, 7, '#3D1020');
+        p(28, 15, 8, 5, '#FF3366');
+        break;
+      }
+
+      case '50': { // Karanlık Labirent (Dark cave + expanding sonar pulse rings revealing maze walls & gold crystal)
+        g.bg('#070712', '#04040A', 'rgba(179,102,255,0.05)');
+        // Expanding neon purple/cyan sonar pulse rings
+        p(11, 4, 18, 1, '#B366FF');
+        p(11, 19, 18, 1, '#B366FF');
+        p(10, 5, 1, 14, '#B366FF');
+        p(29, 5, 1, 14, '#B366FF');
+        p(14, 7, 12, 1, '#00F0FF');
+        p(14, 16, 12, 1, '#00F0FF');
+        // Illuminated labyrinth walls
+        p(4, 3, 6, 2, '#4A5596');
+        p(4, 3, 2, 12, '#4A5596');
+        p(14, 10, 8, 2, '#00F0FF');
+        p(24, 12, 2, 8, '#00F0FF');
+        // Explorer ping dot center + glowing target crystal top-right
+        p(19, 11, 2, 2, '#FFFFFF');
+        g.star(31, 4, '#FFE600');
+        p(32, 17, 3, 3, '#FF3366');
+        break;
+      }
     }
   }
 
@@ -1338,6 +1712,55 @@
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawCoverArtByNumber(ctx, meta.number || '01', 0, 0, canvas.width, canvas.height);
+  }
+
+  function renderHeroCover(canvas, gameOrId) {
+    if (!canvas) return;
+    var meta = resolveGameMeta(gameOrId);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    var w = canvas.width;
+    var h = canvas.height;
+    var accent = (meta && meta.accent) || '#FFE600';
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, w, h);
+
+    // Base rich 32-bit pixel scene
+    drawCoverArtByNumber(ctx, meta.number || '01', 0, 0, w, h);
+
+    // HD Hero Lighting & Framing Pass (strictly zero text/digits)
+    ctx.save();
+    // Subtle soft radial stage spotlight from top-center
+    var spot = ctx.createRadialGradient(w * 0.5, h * 0.36, 8, w * 0.5, h * 0.5, w * 0.62);
+    spot.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+    spot.addColorStop(0.55, 'rgba(255, 255, 255, 0.0)');
+    spot.addColorStop(1, 'rgba(6, 7, 16, 0.42)');
+    ctx.fillStyle = spot;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle crisp CRT micro-scanline shimmer (every 4px)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+    for (var sy = 0; sy < h; sy += 4) {
+      ctx.fillRect(0, sy, w, 1);
+    }
+
+    // Elite arcade pixel corner brackets in game's accent color
+    var br = 12;
+    var th = 3;
+    ctx.fillStyle = accent;
+    ctx.fillRect(4, 4, br, th);
+    ctx.fillRect(4, 4, th, br);
+    ctx.fillRect(w - 4 - br, 4, br, th);
+    ctx.fillRect(w - 4 - th, 4, th, br);
+    ctx.fillRect(4, h - 4 - th, br, th);
+    ctx.fillRect(4, h - 4 - br, th, br);
+    ctx.fillRect(w - 4 - br, h - 4 - th, br, th);
+    ctx.fillRect(w - 4 - th, h - 4 - br, th, br);
+
+    // Top specular glass highlight edge
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.fillRect(0, 0, w, 2);
+    ctx.restore();
   }
 
   // ============================================================================
@@ -1624,7 +2047,7 @@
 
       if (a2 > 0.32) {
         drawText(ctx, 'SOCIAL BOX', 180, 108, 34, '#FFE600', 'center', '#090A14');
-        drawText(ctx, '40 MİNİ OYUN • 2-4 OYUNCU', 180, 144, 11, '#00FF9D', 'center', '#090A14');
+        drawText(ctx, '50 MİNİ OYUN • 16 KARAKTER', 180, 144, 11, '#00FF9D', 'center', '#090A14');
       }
     } else {
       var bob = Math.round(Math.sin(t * 3.6) * 4);
@@ -1637,7 +2060,7 @@
       drawBigPixelLemon(ctx, 180, 126 + bob, 5);
       drawText(ctx, 'SOCIAL', 180, 194, 44, '#FFE600', 'center', '#090A14');
       drawText(ctx, 'BOX', 180, 240, 44, '#F4F6FF', 'center', '#090A14');
-      drawText(ctx, '40 PİKSEL PARTİ OYUNU • BOT & ONLİNE', 180, 278, 10, '#00FF9D', 'center', '#090A14');
+      drawText(ctx, '50 PİKSEL PARTİ OYUNU • BOT & ONLİNE', 180, 278, 10, '#00FF9D', 'center', '#090A14');
 
       var baseIdx = Math.floor(t / 2.2) % GAME_GUIDES.length;
       for (var mc = 0; mc < 4; mc++) {
@@ -1653,6 +2076,8 @@
       }
 
       if (drawAvatar) {
+        var totalAvs = (window.LemonBox && window.LemonBox.avatars) ? window.LemonBox.avatars.length : 8;
+        var avShift = Math.floor(t / 2.6) % 2;
         for (var pIdx = 0; pIdx < 8; pIdx++) {
           var hop = Math.abs(Math.sin(t * 5.2 + pIdx * 0.75)) * 10;
           var ax = 16 + pIdx * 42;
@@ -1661,7 +2086,7 @@
           ctx.fillRect(ax + 4, 538, 24, 4);
           ctx.fillStyle = '#090A14';
           ctx.fillRect(ax - 2, ay - 2, 36, 36);
-          drawAvatar(ctx, pIdx, ax, ay, 32);
+          drawAvatar(ctx, (pIdx + avShift * 8) % totalAvs, ax, ay, 32);
         }
       }
 
@@ -1789,14 +2214,14 @@
     }
 
     if (coverCv) {
-      renderTileCover(coverCv, current);
+      renderHeroCover(coverCv, current);
     }
     if (titleEl) {
       titleEl.textContent = '#' + current.number + ' • ' + current.title;
       titleEl.style.color = current.accent || '#FFE600';
     }
     if (metaEl) {
-      metaEl.textContent = current.genre.toUpperCase() + ' • ' + current.duration + ' SN';
+      metaEl.textContent = current.genre.toUpperCase() + ' • ' + (current.turnBased ? ('TUR ESASLI • ' + (current.totalRounds || 4) + ' TUR') : (current.duration + ' SN'));
     }
     if (goalEl) goalEl.textContent = current.goal;
     if (ctrlEl) ctrlEl.textContent = current.controls;
@@ -1819,7 +2244,7 @@
         info.className = 'guide-list-info';
         info.innerHTML =
           '<span class="guide-list-title">#' + g.number + ' ' + g.title + '</span>' +
-          '<span class="guide-list-sub">' + g.genre + ' • ' + g.duration + ' sn</span>';
+          '<span class="guide-list-sub">' + g.genre + ' • ' + (g.turnBased ? ((g.totalRounds || 4) + ' tur') : (g.duration + ' sn')) + '</span>';
 
         item.appendChild(thumb);
         item.appendChild(info);
@@ -1945,6 +2370,7 @@
     getGuide: resolveGameMeta,
     drawCoverArtByNumber: drawCoverArtByNumber,
     renderTileCover: renderTileCover,
+    renderHeroCover: renderHeroCover,
     startIntro: startIntro,
     stopIntro: stopIntro,
     exitIntroToMenu: exitIntroToMenu,

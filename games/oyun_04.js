@@ -4,9 +4,9 @@
 
   const LOGICAL_W = 360;
   const LOGICAL_H = 640;
-  const TOTAL_ROUNDS = 8;
-  const PICK_DURATION = 4.0;
-  const REVEAL_DURATION = 1.5;
+  const TOTAL_ROUNDS = 6;
+  const PICK_DURATION = 10.0;
+  const REVEAL_DURATION = 2.5;
   const EARLY_LOCK_WAIT = 0.4;
   const FINAL_HOLD = 0.35;
 
@@ -347,6 +347,8 @@
     title: 'Kare Kapmaca',
     genre: 'Strateji',
     duration: 45,
+    turnBased: true,
+    totalRounds: 6,
     accent: '#00FF9D',
     ruleText: 'Çakışmadan en yüksek puanlı kareyi seç!',
 
@@ -399,7 +401,7 @@
       }
 
       function buildRoundDeck(roundNum) {
-        const isFinale = roundNum >= 7;
+        const isFinale = roundNum >= TOTAL_ROUNDS - 1;
         const deck = [];
         if (isFinale) {
           // 2 gold, 2 shield, 2x20, 3x15, 3x10, 2x5, 2 trap = 16
@@ -534,6 +536,7 @@
           phaseTimer = FINAL_HOLD;
           return;
         }
+        if (typeof api.setTurnInfo === 'function') api.setTurnInfo(round + 1, TOTAL_ROUNDS);
         round += 1;
         phase = 'pick';
         phaseTimer = PICK_DURATION;
@@ -1114,6 +1117,7 @@
         start: function () {
           started = true;
           elapsed = 0;
+          if (typeof api.setTurnInfo === 'function') api.setTurnInfo(round, TOTAL_ROUNDS);
         },
 
         update: function (dt) {

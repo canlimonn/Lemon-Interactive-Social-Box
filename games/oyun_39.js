@@ -17,11 +17,11 @@
   var LOGICAL_W = 360;
   var LOGICAL_H = 640;
 
-  // Match pacing: 2 border control rounds inside 55s (~27s/round)
-  var TOTAL_ROUNDS = 2;
-  var DECLARE_DURATION = 10.0;
-  var VOTE_DURATION = 12.0;
-  var STAMP_DURATION = 5.0;
+  // Match pacing: 4 turn-based border control rounds with fast-advance when all players lock in
+  var TOTAL_ROUNDS = 4;
+  var DECLARE_DURATION = 16.0;
+  var VOTE_DURATION = 18.0;
+  var STAMP_DURATION = 4.0;
   var FAST_ADVANCE_BUFFER = 0.7;
 
   // Scoring contract
@@ -577,6 +577,7 @@
       if (!isHost) return;
 
       state.round = roundNum;
+      if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundNum, TOTAL_ROUNDS);
       state.phase = 'declare';
       state.phaseDuration = DECLARE_DURATION;
       state.phaseTimer = DECLARE_DURATION;
@@ -1248,6 +1249,7 @@
         state.phaseFlash = 1.0;
         state.lastTickSec = -1;
         if (state.phase === 'declare') {
+          if (typeof api.setTurnInfo === 'function') api.setTurnInfo(state.round, TOTAL_ROUNDS);
           state.localStmtChoice = null;
           state.localVoteChoice = null;
           if (api.sfx && typeof api.sfx.start === 'function') api.sfx.start();
@@ -1802,7 +1804,7 @@
       var footY = DESK_Y + DESK_H - 30;
       drawBox(ctx, DESK_X + 8, footY, DESK_W - 16, 22, '#0E1022', '#2E3663', null);
       if (isStamp) {
-        var nextTxt = state.round < TOTAL_ROUNDS ? '2. SINIR TURU HAZIRLANIYOR...' : 'FİNAL PUANLAR HESAPLANIYOR...';
+        var nextTxt = state.round < TOTAL_ROUNDS ? ((state.round + 1) + '. SINIR TURU HAZIRLANIYOR...') : 'FİNAL PUANLAR HESAPLANIYOR...';
         drawText(ctx, nextTxt, LOGICAL_W / 2, footY + 11, 8.5, '#FFE600', 'center', '#0B0C18');
       } else {
         var vTotal = countKeys(state.votedIds);
@@ -1932,6 +1934,8 @@
       genre: GAME_GENRE,
       category: GAME_CATEGORY,
       duration: GAME_DURATION,
+      turnBased: true,
+      totalRounds: 4,
       accent: GAME_ACCENT,
       ruleText: GAME_RULE,
       create: createGame

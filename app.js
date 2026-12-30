@@ -4,13 +4,16 @@
 
   const LOGICAL_W = 360;
   const LOGICAL_H = 640;
-  const COUNTDOWN_SEC = 2.0;
+  const COUNTDOWN_SEC = 3.0;
   const STORAGE_KEY = 'lemonbox_profile_v1';
   const PEER_CDN = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
   const PEER_PREFIX = 'lemon-sbox-';
 
   const SEAT_COLORS = ['#FFE600', '#00F0FF', '#FF3366', '#00FF9D'];
-  const BOT_NAMES = ['Piko', 'Vortex', 'BipBop', 'Mavi', 'Zıpır', 'Kıvılcım', 'Nova', 'Piksel'];
+  const BOT_NAMES = [
+    'Piko', 'Vortex', 'BipBop', 'Mavi', 'Zıpır', 'Kıvılcım', 'Nova', 'Piksel',
+    'Kage', 'Drako', 'Bambu', 'Zıpla', 'Bubo', 'Kaptan', 'Maske', 'Anka'
+  ];
   const DIFF_ORDER = ['easy', 'normal', 'hard'];
   const DIFF_LABELS = { easy: 'KOLAY', normal: 'NORMAL', hard: 'ZOR' };
 
@@ -54,7 +57,17 @@
     { num: '37', name: 'Çengel Yarışı', genre: 'Fizik', live: true },
     { num: '38', name: 'Şefin Siparişi!', genre: 'Parti', live: true },
     { num: '39', name: 'Kimlik Kontrolü', genre: 'Blöf', live: true },
-    { num: '40', name: 'Kale Kuşatması', genre: 'Strateji', live: true }
+    { num: '40', name: 'Kale Kuşatması', genre: 'Strateji', live: true },
+    { num: '41', name: 'Maskeli Balo', genre: 'Blöf', live: true },
+    { num: '42', name: 'Mıknatıs Kutbu', genre: 'Fizik', live: true },
+    { num: '43', name: 'Ses Mikseri', genre: 'Parti', live: true },
+    { num: '44', name: 'Lazer Aynaları', genre: 'Strateji', live: true },
+    { num: '45', name: 'Asansör Panik', genre: 'Refleks', live: true },
+    { num: '46', name: 'Bavul Tartısı', genre: 'Blöf', live: true },
+    { num: '47', name: 'Rüzgâr Yelkeni', genre: 'Fizik', live: true },
+    { num: '48', name: 'Gölge Kuklası', genre: 'Parti', live: true },
+    { num: '49', name: 'Enerji Şebekesi', genre: 'Strateji', live: true },
+    { num: '50', name: 'Karanlık Labirent', genre: 'Refleks', live: true }
   ];
 
   const LOBBY_CATEGORIES = ['Tümü', 'Blöf', 'Strateji', 'Fizik', 'Parti', 'Refleks'];
@@ -67,7 +80,9 @@
     '21': 'Blöf', '22': 'Refleks', '23': 'Strateji', '24': 'Parti', '25': 'Fizik',
     '26': 'Parti', '27': 'Blöf', '28': 'Strateji', '29': 'Strateji', '30': 'Parti',
     '31': 'Fizik', '32': 'Parti', '33': 'Blöf', '34': 'Refleks', '35': 'Strateji',
-    '36': 'Parti', '37': 'Fizik', '38': 'Parti', '39': 'Blöf', '40': 'Strateji'
+    '36': 'Parti', '37': 'Fizik', '38': 'Parti', '39': 'Blöf', '40': 'Strateji',
+    '41': 'Blöf', '42': 'Fizik', '43': 'Parti', '44': 'Strateji', '45': 'Refleks',
+    '46': 'Blöf', '47': 'Fizik', '48': 'Parti', '49': 'Strateji', '50': 'Refleks'
   };
 
   function getGameLobbyCategory(g) {
@@ -242,6 +257,166 @@
         'KWWWSWWWSWWK',
         'KWKW.KK.WKWK',
         'KK.K....K.KK',
+        '............'
+      ]
+    },
+    {
+      id: 8,
+      name: 'Ninja',
+      color: '#FF3366',
+      palette: { K: '#0D0E1B', N: '#222848', D: '#13172C', R: '#FF3366', H: '#FF8AA8', F: '#FFD4A8', W: '#FFFFFF', C: '#00F0FF' },
+      rows: [
+        '..KKKKKKKK..',
+        '.KNNNNNNNNK.',
+        'KRRRRRRRRRRK',
+        'KRHRRRRRRRRK',
+        'KNNKKKKKKNNK',
+        'KNKFFKKFFKNK',
+        'KNKFCKKCFKNK',
+        'KNNDDDDDDNNK',
+        '.KNDDDDDDNK.',
+        '..KDDDDDDK..',
+        '...KKKKKK...',
+        '............'
+      ]
+    },
+    {
+      id: 9,
+      name: 'Ejder',
+      color: '#00FF9D',
+      palette: { K: '#0D0E1B', G: '#00FF9D', D: '#009E62', L: '#A8FFE0', Y: '#FFE600', O: '#FF9933', R: '#FF3366' },
+      rows: [
+        '.KK......KK.',
+        'KYYK.KK.KYYK',
+        '.KGYKGGKYGK.',
+        '.KGLGGGGGGK.',
+        'KGGGGGGGGGGK',
+        'KGKYKGGKYKGK',
+        'KGGGGGGGGGGK',
+        'KGGDDGGDDGGK',
+        '.KGGOOORGGK.',
+        '..KDDDDDDK..',
+        '...KKKKKK...',
+        '............'
+      ]
+    },
+    {
+      id: 10,
+      name: 'Panda',
+      color: '#F4F6FF',
+      palette: { K: '#0D0E1B', W: '#F4F6FF', S: '#B8C4E0', C: '#00F0FF', G: '#00FF9D', P: '#FF6699' },
+      rows: [
+        '.KKK....KKK.',
+        'KKKKKKKKKKKK',
+        'KKWWWWWWWWKK',
+        '.KWWWWWWWWK.',
+        'KWWKKWWKKWWK',
+        'KWKCKWWKCKWK',
+        'KWWKKWWKKWWK',
+        'KWPWWKKWWPWK',
+        '.KWWSSSSWWK.',
+        '..KWWGGWWK..',
+        '...KKKKKK...',
+        '............'
+      ]
+    },
+    {
+      id: 11,
+      name: 'Kurbağa',
+      color: '#7CFF33',
+      palette: { K: '#0D0E1B', G: '#7CFF33', L: '#CEFF9E', D: '#3BA30F', W: '#FFFFFF', Y: '#FFE600', P: '#FF6B8A' },
+      rows: [
+        '.KKKK..KKKK.',
+        'KWWKKYYKKWWK',
+        'KWKWGYYGWKWK',
+        '.KGGGGGGGGK.',
+        'KGLGGGGGGGGK',
+        'KGGGGGGGGGGK',
+        'KGPGGGGGGPGK',
+        'KGGKKKKKKGGK',
+        '.KGDDDDDDGK.',
+        '..KDDDDDDK..',
+        '...KKKKKK...',
+        '............'
+      ]
+    },
+    {
+      id: 12,
+      name: 'Baykuş',
+      color: '#FFB84D',
+      palette: { K: '#0D0E1B', B: '#C97B2B', L: '#FFB84D', D: '#7D4712', W: '#FFF5D6', C: '#00F0FF', Y: '#FFE600' },
+      rows: [
+        '.KK......KK.',
+        'KLLKKKKKKLLK',
+        '.KBBBBBBBBK.',
+        'KBBWWWWWWBBK',
+        'KBWCKWWKCWBK',
+        'KBWWKYYKWWBK',
+        'KBBWWYYWWBBK',
+        'KBBLLLLLLBBK',
+        '.KBDDDDDDBK.',
+        '..KBBKKBBK..',
+        '...KKKKKK...',
+        '............'
+      ]
+    },
+    {
+      id: 13,
+      name: 'Korsan',
+      color: '#FF6B6B',
+      palette: { K: '#0D0E1B', R: '#FF3366', W: '#F4F6FF', F: '#FFD4A8', S: '#D99B66', Y: '#FFE600', D: '#24294A' },
+      rows: [
+        '..KKKKKKKK..',
+        '.KRRRRRRRRK.',
+        'KRRWWRRRRRRK',
+        'KRRRRRRRRRRK',
+        'KFFKKKKKKFFK',
+        'KFKDDKKWKFFK',
+        'YFKDDKKFKFFY',
+        'KFFFFSSFFFFK',
+        '.KFFKKKKFFK.',
+        '..KSSSSSSK..',
+        '...KKKKKK...',
+        '............'
+      ]
+    },
+    {
+      id: 14,
+      name: 'Rakun',
+      color: '#98A2D4',
+      palette: { K: '#0D0E1B', G: '#98A2D4', L: '#DCE3FF', D: '#384066', W: '#FFFFFF', C: '#00F0FF' },
+      rows: [
+        'KK........KK',
+        'KGK.KKKK.KGK',
+        'KGWKGGGGKWGK',
+        '.KGGGGGGGGK.',
+        'KDDDDDDDDDDK',
+        'KDKCKDDKCKDK',
+        'KDDDWKKWDDDK',
+        'KGGWWWWWWGGK',
+        '.KGGWKKWGGK.',
+        '..KGGGGGGK..',
+        '...KKKKKK...',
+        '............'
+      ]
+    },
+    {
+      id: 15,
+      name: 'Anka',
+      color: '#FFE600',
+      palette: { K: '#0D0E1B', R: '#FF3366', O: '#FF9933', Y: '#FFE600', W: '#FFFFFF', C: '#00F0FF' },
+      rows: [
+        '..K..KK..K..',
+        '.KRKKYYKKRK.',
+        'KROKYYYYKORK',
+        '.KOOYYYYOOK.',
+        'KOOYYYYYYOOK',
+        'KOYKCYYCKYOK',
+        'KOOYYOOYYOOK',
+        '.KROOOOOORK.',
+        '..KRRYYRRK..',
+        '...KRRRRK...',
+        '....KKKK....',
         '............'
       ]
     }
@@ -477,7 +652,15 @@
     pendingPrivate: [],
     pendingPublic: [],
     matchPlayers: [],
-    matchPhase: 'idle', // 'idle' | 'countdown' | 'playing' | 'ended'
+    matchPhase: 'idle', // 'idle' | 'briefing' | 'countdown' | 'playing' | 'ended'
+    readyMap: {},
+    botReadyTimers: [],
+    isTurnBased: false,
+    turnCurrent: 1,
+    turnTotal: 4,
+    turnText: '',
+    turnPct: 100,
+    matchElapsed: 0,
     countdownLeft: 0,
     lastCountdownTick: 0,
     timeLeft: 0,
@@ -584,11 +767,16 @@
       'logoLemonCanvas', 'btnSolo', 'btnHost', 'btnJoin', 'btnAudioMenu', 'btnInfoMenu',
       'btnJoinBack', 'joinCodeDisplay', 'joinStatus',
       'btnLobbyBack', 'lobbyRoomBadge', 'btnAudioLobby', 'playerNameInput', 'avatarGrid',
+      'btnAvPrev', 'btnAvNext',
       'btnToggleBots', 'seatList', 'lobbyCategoryTabs', 'gameSelectorGrid', 'lobbyGameHint',
+      'lobbyHeroStage', 'lobbyHeroCanvas', 'btnHeroPrev', 'btnHeroNext',
       'selectedGameTitle', 'selectedGameMeta',
       'btnStartSelected', 'btnMixedTournament', 'btnStartTournament', 'lobbyWaitBanner',
       'hudTitle', 'hudGenre', 'hudTimer', 'btnAudioGame', 'btnExitGame',
       'hudProgressFill', 'hudPlayers', 'gameCanvas',
+      'briefingOverlay', 'briefingCoverCanvas', 'briefingTitle', 'briefingMeta',
+      'briefingGoal', 'briefingControls', 'briefingScoring',
+      'briefingReadyCount', 'briefingPlayers', 'btnMatchReady',
       'confettiCanvas', 'resultTitle', 'resultSubtitle', 'resultList',
       'btnNextGame', 'btnReplay', 'btnResultLobby',
       'roadmapModal', 'roadmapList', 'btnCloseModal', 'toastContainer'
@@ -907,6 +1095,34 @@
     });
   }
 
+  function getVisibleLobbyGames() {
+    if (!state.games.length) return [];
+    const visibleGames = state.lobbyCategory === 'Tümü'
+      ? state.games
+      : state.games.filter(function (g) { return getGameLobbyCategory(g) === state.lobbyCategory; });
+    return visibleGames.length ? visibleGames : state.games;
+  }
+
+  function stepLobbyGame(dir) {
+    if (!state.isHost) return;
+    const list = getVisibleLobbyGames();
+    if (!list.length) return;
+    AudioEngine.tap();
+    const curIdx = list.findIndex(function (g) { return g.id === state.selectedGameId; });
+    const nextIdx = (curIdx < 0 ? 0 : curIdx + dir + list.length) % list.length;
+    state.selectedGameId = list[nextIdx].id;
+    renderGameSelector();
+    syncLobbyStateToClients();
+  }
+
+  function formatGameModeLabel(g) {
+    if (!g) return '';
+    if (g.turnBased) {
+      return 'TUR ESASLI' + (g.totalRounds ? (' • ' + g.totalRounds + ' TUR') : '');
+    }
+    return (g.duration || 40) + 'sn';
+  }
+
   function renderGameSelector() {
     renderCategoryTabs();
     if (!dom.gameSelectorGrid) return;
@@ -919,10 +1135,7 @@
       if (dom.lobbyGameHint) dom.lobbyGameHint.textContent = '0 OYUN';
       return;
     }
-    const visibleGames = state.lobbyCategory === 'Tümü'
-      ? state.games
-      : state.games.filter(function (g) { return getGameLobbyCategory(g) === state.lobbyCategory; });
-    const listToShow = visibleGames.length ? visibleGames : state.games;
+    const listToShow = getVisibleLobbyGames();
 
     if (!state.selectedGameId || !getGameById(state.selectedGameId) || !listToShow.some(function (g) { return g.id === state.selectedGameId; })) {
       state.selectedGameId = listToShow[0].id;
@@ -932,10 +1145,12 @@
         ? (state.games.length + ' OYUN HAZIR')
         : (state.lobbyCategory.toUpperCase() + ': ' + listToShow.length + ' OYUN');
     }
+    let selectedEl = null;
     listToShow.forEach(function (g) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'game-card' + (state.selectedGameId === g.id ? ' selected' : '');
+      const isSelected = state.selectedGameId === g.id;
+      btn.className = 'game-card' + (isSelected ? ' selected' : '');
       btn.disabled = !state.isHost;
       btn.dataset.gameId = g.id;
       btn.dataset.category = getGameLobbyCategory(g);
@@ -960,16 +1175,36 @@
         syncLobbyStateToClients();
       });
       dom.gameSelectorGrid.appendChild(btn);
+      if (isSelected) selectedEl = btn;
     });
 
     const activeGame = getGameById(state.selectedGameId) || listToShow[0];
     if (activeGame) {
+      if (dom.lobbyHeroStage) {
+        dom.lobbyHeroStage.style.borderColor = activeGame.accent || '#FFE600';
+      }
+      if (dom.lobbyHeroCanvas && window.LemonShowcase) {
+        if (typeof window.LemonShowcase.renderHeroCover === 'function') {
+          window.LemonShowcase.renderHeroCover(dom.lobbyHeroCanvas, activeGame);
+        } else if (typeof window.LemonShowcase.renderTileCover === 'function') {
+          window.LemonShowcase.renderTileCover(dom.lobbyHeroCanvas, activeGame);
+        }
+      }
       if (dom.selectedGameTitle) {
         dom.selectedGameTitle.textContent = '#' + (activeGame.number || '01') + ' ' + (activeGame.title || activeGame.id);
+        dom.selectedGameTitle.style.color = activeGame.accent || '#FFE600';
       }
       if (dom.selectedGameMeta) {
-        dom.selectedGameMeta.textContent = getGameLobbyCategory(activeGame) + ' • ' + (activeGame.duration || 40) + 'sn';
+        dom.selectedGameMeta.textContent = getGameLobbyCategory(activeGame) + ' • ' + formatGameModeLabel(activeGame);
       }
+      if (dom.btnHeroPrev) dom.btnHeroPrev.disabled = !state.isHost;
+      if (dom.btnHeroNext) dom.btnHeroNext.disabled = !state.isHost;
+    }
+
+    if (selectedEl && typeof selectedEl.scrollIntoView === 'function') {
+      try {
+        selectedEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      } catch (_) {}
     }
   }
 
@@ -1168,6 +1403,14 @@
         return;
       }
 
+      if (data.type === 'PLAYER_READY') {
+        const pid = 'guest-' + conn.peer;
+        if (state.matchPhase === 'briefing') {
+          markPlayerReady(pid);
+        }
+        return;
+      }
+
       if (data.type === 'ACTION') {
         const pid = 'guest-' + conn.peer;
         if (state.matchPhase === 'playing' && state.activeInstance && typeof state.activeInstance.onRemoteAction === 'function') {
@@ -1350,6 +1593,20 @@
       launchMatch(data.gameId, data.seed, data.players);
       return;
     }
+    if (data.type === 'READY_SYNC') {
+      if (Array.isArray(data.readyIds)) {
+        state.readyMap = {};
+        data.readyIds.forEach(function (id) { state.readyMap[id] = true; });
+        renderBriefingPlayers();
+      }
+      return;
+    }
+    if (data.type === 'BEGIN_COUNTDOWN') {
+      if (state.matchPhase === 'briefing') {
+        beginMatchCountdown();
+      }
+      return;
+    }
     if (data.type === 'SCORE_SYNC') {
       if (Array.isArray(data.scores)) {
         data.scores.forEach(function (pair) {
@@ -1358,7 +1615,11 @@
         });
         updateHudPlayers();
       }
-      if (typeof data.timeLeft === 'number') {
+      if (typeof data.turnText === 'string' && data.turnText) {
+        state.turnText = data.turnText;
+        if (typeof data.turnPct === 'number') state.turnPct = data.turnPct;
+        updateHudTimer();
+      } else if (typeof data.timeLeft === 'number') {
         state.timeLeft = data.timeLeft;
         updateHudTimer();
       }
@@ -1509,6 +1770,137 @@
     launchMatch(gameId, seed, activePlayers);
   }
 
+  function clearBotReadyTimers() {
+    if (Array.isArray(state.botReadyTimers)) {
+      state.botReadyTimers.forEach(function (tId) { clearTimeout(tId); });
+    }
+    state.botReadyTimers = [];
+  }
+
+  function renderBriefingPlayers() {
+    if (!dom.briefingPlayers) return;
+    dom.briefingPlayers.innerHTML = '';
+    let readyCount = 0;
+    const total = state.matchPlayers.length;
+    state.matchPlayers.forEach(function (p) {
+      const isReady = Boolean(state.readyMap[p.id]);
+      if (isReady) readyCount++;
+      const card = document.createElement('div');
+      card.className = 'briefing-p' + (isReady ? ' ready' : '');
+      const cv = document.createElement('canvas');
+      cv.width = 28;
+      cv.height = 28;
+      renderAvatarToCanvas(cv, p.avatarId);
+      const meta = document.createElement('div');
+      meta.className = 'briefing-p-meta';
+      const nm = document.createElement('span');
+      nm.className = 'briefing-p-name';
+      nm.textContent = p.name.slice(0, 8) + (p.isLocal ? ' (SEN)' : '');
+      const st = document.createElement('span');
+      st.className = 'briefing-p-state';
+      st.textContent = isReady ? 'HAZIR ✓' : 'OKUYOR...';
+      meta.appendChild(nm);
+      meta.appendChild(st);
+      card.appendChild(cv);
+      card.appendChild(meta);
+      dom.briefingPlayers.appendChild(card);
+    });
+    if (dom.briefingReadyCount) {
+      dom.briefingReadyCount.textContent = readyCount + '/' + total + ' HAZIR';
+    }
+    if (dom.btnMatchReady) {
+      const localReady = Boolean(state.readyMap[state.localPlayerId]);
+      dom.btnMatchReady.disabled = localReady;
+      dom.btnMatchReady.textContent = localReady
+        ? '✓ HAZIRSIN — DİĞERLERİ BEKLENİYOR...'
+        : '✓ HAZIRIM — BAŞLAT';
+    }
+  }
+
+  function showBriefingOverlay(def) {
+    if (!dom.briefingOverlay) return;
+    const guide = (window.LemonShowcase && typeof window.LemonShowcase.getGuide === 'function')
+      ? window.LemonShowcase.getGuide(def.id)
+      : null;
+    if (dom.briefingCoverCanvas && window.LemonShowcase) {
+      if (typeof window.LemonShowcase.renderHeroCover === 'function') {
+        window.LemonShowcase.renderHeroCover(dom.briefingCoverCanvas, def);
+      } else if (typeof window.LemonShowcase.renderTileCover === 'function') {
+        window.LemonShowcase.renderTileCover(dom.briefingCoverCanvas, def);
+      }
+    }
+    if (dom.briefingTitle) {
+      dom.briefingTitle.textContent = '#' + (def.number || '01') + ' • ' + (def.title || def.id);
+      dom.briefingTitle.style.color = def.accent || '#FFE600';
+    }
+    if (dom.briefingMeta) {
+      dom.briefingMeta.textContent = (getGameLobbyCategory(def) || def.genre || 'OYUN').toUpperCase() + ' • ' + formatGameModeLabel(def).toUpperCase();
+    }
+    if (dom.briefingGoal) {
+      dom.briefingGoal.textContent = (guide && guide.goal) || def.ruleText || 'En yüksek puanı topla!';
+    }
+    if (dom.briefingControls) {
+      dom.briefingControls.textContent = (guide && guide.controls) || 'Ekrana dokunarak veya sürükleyerek oyna.';
+    }
+    if (dom.briefingScoring) {
+      dom.briefingScoring.textContent = guide
+        ? (guide.scoring + (guide.tip ? (' 💡 ' + guide.tip) : ''))
+        : (def.ruleText || '');
+    }
+    renderBriefingPlayers();
+    dom.briefingOverlay.classList.add('active');
+  }
+
+  function hideBriefingOverlay() {
+    if (dom.briefingOverlay) dom.briefingOverlay.classList.remove('active');
+  }
+
+  function beginMatchCountdown() {
+    if (state.matchPhase !== 'briefing') return;
+    clearBotReadyTimers();
+    hideBriefingOverlay();
+    state.matchPhase = 'countdown';
+    state.countdownLeft = COUNTDOWN_SEC;
+    state.lastCountdownTick = 4;
+    AudioEngine.tick();
+  }
+
+  function markPlayerReady(playerId) {
+    if (state.matchPhase !== 'briefing' || !playerId) return;
+    state.readyMap[playerId] = true;
+    renderBriefingPlayers();
+    if (state.isHost) {
+      const readyIds = Object.keys(state.readyMap).filter(function (k) { return state.readyMap[k]; });
+      if (state.onlineActive) {
+        Net.broadcast({ type: 'READY_SYNC', readyIds: readyIds });
+      }
+      const allReady = state.matchPlayers.length > 0 && state.matchPlayers.every(function (p) {
+        return Boolean(state.readyMap[p.id]);
+      });
+      if (allReady) {
+        if (state.onlineActive) {
+          Net.broadcast({ type: 'BEGIN_COUNTDOWN' });
+        }
+        beginMatchCountdown();
+      }
+    }
+  }
+
+  function handleLocalReadyClick() {
+    if (state.matchPhase !== 'briefing') return;
+    AudioEngine.unlock();
+    AudioEngine.good();
+    if (state.isHost) {
+      markPlayerReady(state.localPlayerId);
+    } else {
+      state.readyMap[state.localPlayerId] = true;
+      renderBriefingPlayers();
+      if (state.onlineActive) {
+        Net.sendToHost({ type: 'PLAYER_READY' });
+      }
+    }
+  }
+
   function launchMatch(gameId, seed, playersList) {
     stopGameLoop();
     const def = getGameById(gameId) || state.games[0];
@@ -1520,11 +1912,19 @@
     state.activeGameDef = def;
     state.selectedGameId = def.id;
     state.matchSeed = seed || 12345;
+    state.isTurnBased = Boolean(def.turnBased);
+    state.turnTotal = Math.max(1, Number(def.totalRounds) || 4);
+    state.turnCurrent = 1;
+    state.turnText = state.isTurnBased ? ('TUR 1/' + state.turnTotal) : '';
+    state.turnPct = state.isTurnBased ? (100 / state.turnTotal) : 100;
+    state.matchElapsed = 0;
     state.matchDuration = Math.max(10, Number(def.duration) || 40);
     state.timeLeft = state.matchDuration;
     state.countdownLeft = COUNTDOWN_SEC;
-    state.lastCountdownTick = 3;
-    state.matchPhase = 'countdown';
+    state.lastCountdownTick = 4;
+    state.readyMap = {};
+    clearBotReadyTimers();
+    state.matchPhase = 'briefing';
     state.particles = [];
     state.popups = [];
     state.shakePower = 0;
@@ -1555,7 +1955,7 @@
     }
     if (dom.hudProgressFill) {
       dom.hudProgressFill.style.background = def.accent || '#00F0FF';
-      dom.hudProgressFill.style.width = '100%';
+      dom.hudProgressFill.style.width = state.isTurnBased ? (state.turnPct.toFixed(1) + '%') : '100%';
     }
     buildHudPlayers();
     updateHudTimer();
@@ -1573,6 +1973,18 @@
       seed: state.matchSeed,
       rng: rng,
       duration: state.matchDuration,
+      turnBased: state.isTurnBased,
+      totalRounds: state.turnTotal,
+      setTurnInfo: function (currentRound, totalRounds) {
+        if (!state.isTurnBased) return;
+        const tot = Math.max(1, Math.round(Number(totalRounds) || state.turnTotal));
+        const cur = Math.max(1, Math.min(tot, Math.round(Number(currentRound) || 1)));
+        state.turnCurrent = cur;
+        state.turnTotal = tot;
+        state.turnText = 'TUR ' + cur + '/' + tot;
+        state.turnPct = (cur / tot) * 100;
+        updateHudTimer();
+      },
       setScore: function (playerId, newScore) {
         const p = findMatchPlayer(playerId);
         if (!p) return;
@@ -1586,6 +1998,7 @@
         updateHudPlayers();
       },
       setTimeLeft: function (seconds) {
+        if (state.isTurnBased) return;
         state.timeLeft = Math.max(0, Math.min(state.matchDuration, Number(seconds) || 0));
         updateHudTimer();
       },
@@ -1662,6 +2075,25 @@
       return;
     }
 
+    showBriefingOverlay(def);
+
+    // Host schedules bots to mark themselves ready smoothly while humans read the guide
+    if (state.isHost) {
+      let botDelayIdx = 0;
+      state.matchPlayers.forEach(function (p) {
+        if (p.isBot) {
+          const delayMs = 420 + botDelayIdx * 240;
+          botDelayIdx++;
+          const tid = setTimeout(function () {
+            if (state.matchPhase === 'briefing') {
+              markPlayerReady(p.id);
+            }
+          }, delayMs);
+          state.botReadyTimers.push(tid);
+        }
+      });
+    }
+
     state.lastFrameTs = performance.now();
     state.rafId = requestAnimationFrame(gameLoop);
   }
@@ -1718,9 +2150,22 @@
   }
 
   function updateHudTimer() {
+    if (state.isTurnBased) {
+      if (dom.hudTimer) {
+        dom.hudTimer.textContent = state.turnText || ('TUR ' + state.turnCurrent + '/' + state.turnTotal);
+        dom.hudTimer.classList.add('turn-mode');
+        dom.hudTimer.classList.remove('urgent');
+      }
+      if (dom.hudProgressFill) {
+        const pct = Math.max(5, Math.min(100, state.turnPct || 100));
+        dom.hudProgressFill.style.width = pct.toFixed(1) + '%';
+      }
+      return;
+    }
     const secs = Math.max(0, Math.ceil(state.timeLeft));
     if (dom.hudTimer) {
       dom.hudTimer.textContent = String(secs);
+      dom.hudTimer.classList.remove('turn-mode');
       dom.hudTimer.classList.toggle('urgent', state.matchPhase === 'playing' && secs <= 5);
     }
     if (dom.hudProgressFill && state.matchDuration > 0) {
@@ -1883,7 +2328,9 @@
     state.lastFrameTs = ts;
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
-    if (state.matchPhase === 'countdown') {
+    if (state.matchPhase === 'briefing') {
+      // Wait for all players to tap HAZIRIM; keep canvas gently rendered underneath
+    } else if (state.matchPhase === 'countdown') {
       state.countdownLeft -= dt;
       const tickNum = Math.max(1, Math.min(3, Math.ceil((state.countdownLeft / COUNTDOWN_SEC) * 3)));
       if (tickNum !== state.lastCountdownTick && state.countdownLeft > 0) {
@@ -1898,28 +2345,52 @@
         }
       }
     } else if (state.matchPhase === 'playing') {
-      state.timeLeft -= dt;
-      if (state.activeInstance && typeof state.activeInstance.update === 'function') {
-        try { state.activeInstance.update(dt, Math.max(0, state.timeLeft)); } catch (_) {}
-      }
-      updateHudTimer();
-      updateHudPlayers();
-
-      // Host periodic score & timer sync
-      if (state.isHost && state.onlineActive && ts - state.lastScoreSyncTs > 220) {
-        state.lastScoreSyncTs = ts;
-        Net.broadcast({
-          type: 'SCORE_SYNC',
-          timeLeft: Math.max(0, state.timeLeft),
-          scores: state.matchPlayers.map(function (p) { return [p.id, p.score]; })
-        });
-      }
-
-      if (state.timeLeft <= 0) {
-        state.timeLeft = 0;
+      state.matchElapsed += dt;
+      if (state.isTurnBased) {
+        if (state.activeInstance && typeof state.activeInstance.update === 'function') {
+          try { state.activeInstance.update(dt, 999); } catch (_) {}
+        }
         updateHudTimer();
-        finishMatch();
-        return;
+        updateHudPlayers();
+
+        if (state.isHost && state.onlineActive && ts - state.lastScoreSyncTs > 220) {
+          state.lastScoreSyncTs = ts;
+          Net.broadcast({
+            type: 'SCORE_SYNC',
+            turnText: state.turnText,
+            turnPct: state.turnPct,
+            scores: state.matchPlayers.map(function (p) { return [p.id, p.score]; })
+          });
+        }
+
+        if (state.matchElapsed >= 360) {
+          finishMatch();
+          return;
+        }
+      } else {
+        state.timeLeft -= dt;
+        if (state.activeInstance && typeof state.activeInstance.update === 'function') {
+          try { state.activeInstance.update(dt, Math.max(0, state.timeLeft)); } catch (_) {}
+        }
+        updateHudTimer();
+        updateHudPlayers();
+
+        // Host periodic score & timer sync
+        if (state.isHost && state.onlineActive && ts - state.lastScoreSyncTs > 220) {
+          state.lastScoreSyncTs = ts;
+          Net.broadcast({
+            type: 'SCORE_SYNC',
+            timeLeft: Math.max(0, state.timeLeft),
+            scores: state.matchPlayers.map(function (p) { return [p.id, p.score]; })
+          });
+        }
+
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          updateHudTimer();
+          finishMatch();
+          return;
+        }
       }
     }
 
@@ -1973,6 +2444,8 @@
   }
 
   function stopGameLoop() {
+    clearBotReadyTimers();
+    hideBriefingOverlay();
     if (state.rafId) {
       cancelAnimationFrame(state.rafId);
       state.rafId = 0;
@@ -2247,6 +2720,35 @@
     dom.btnStartSelected.addEventListener('click', startSelectedMatch);
     if (dom.btnMixedTournament) dom.btnMixedTournament.addEventListener('click', startMixedTournament);
     dom.btnStartTournament.addEventListener('click', startTournament);
+    if (dom.btnAvPrev && dom.avatarGrid) {
+      dom.btnAvPrev.addEventListener('click', function () {
+        AudioEngine.tap();
+        dom.avatarGrid.scrollBy({ left: -dom.avatarGrid.clientWidth, behavior: 'smooth' });
+      });
+    }
+    if (dom.btnAvNext && dom.avatarGrid) {
+      dom.btnAvNext.addEventListener('click', function () {
+        AudioEngine.tap();
+        dom.avatarGrid.scrollBy({ left: dom.avatarGrid.clientWidth, behavior: 'smooth' });
+      });
+    }
+    if (dom.btnHeroPrev) {
+      dom.btnHeroPrev.addEventListener('click', function () { stepLobbyGame(-1); });
+    }
+    if (dom.btnHeroNext) {
+      dom.btnHeroNext.addEventListener('click', function () { stepLobbyGame(1); });
+    }
+    if (dom.gameSelectorGrid) {
+      dom.gameSelectorGrid.addEventListener('wheel', function (e) {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          e.preventDefault();
+          dom.gameSelectorGrid.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+    }
+    if (dom.btnMatchReady) {
+      dom.btnMatchReady.addEventListener('click', handleLocalReadyClick);
+    }
 
     // Game screen
     dom.btnAudioGame.addEventListener('click', toggleAudio);
@@ -2326,9 +2828,29 @@
         }
         return;
       }
+      if (state.screen === 'gameScreen' && state.matchPhase === 'briefing') {
+        if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) {
+          e.preventDefault();
+          handleLocalReadyClick();
+        }
+        return;
+      }
       if (state.screen === 'gameScreen' && state.matchPhase === 'playing' && state.activeInstance) {
+        if (e.repeat) {
+          if (e.key === ' ' || e.key === 'Spacebar') e.preventDefault();
+          return;
+        }
+        if (e.key === ' ' || e.key === 'Spacebar') e.preventDefault();
         if (typeof state.activeInstance.onKeyDown === 'function') {
           try { state.activeInstance.onKeyDown(e.key); } catch (_) {}
+        }
+      }
+    });
+
+    window.addEventListener('keyup', function (e) {
+      if (state.screen === 'gameScreen' && state.matchPhase === 'playing' && state.activeInstance) {
+        if (typeof state.activeInstance.onKeyUp === 'function') {
+          try { state.activeInstance.onKeyUp(e.key); } catch (_) {}
         }
       }
     });

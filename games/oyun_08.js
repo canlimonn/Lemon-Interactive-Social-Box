@@ -29,11 +29,13 @@
   var MAX_BLOCK_W = 154;
   var MIN_OVERLAP_W = 3;
   var BLOCK_H = 22;
-  var HOVER_GAP = 14;
+  var HOVER_GAP = 34;
   var PERFECT_TOL = 5;
   var STREAK_EXPAND_STEP = 3;
   var STREAK_EXPAND_PX = 8;
-  var MISS_PENALTY = -8;
+  var MISS_PENALTY = -18;
+  var CRANE_RELOAD_DELAY = 0.28;
+  var MISS_RELOAD_DELAY = 0.85;
   var BASE_MOVE_SPEED = 112;
   var MAX_SPEED_BONUS = 178;
   var GRAVITY = 720;
@@ -205,6 +207,7 @@
     var cyanFlash = 0;
     var goldFlash = 0;
     var dropCooldown = 0;
+    var heldKeys = {};
     var statusBannerText = '';
     var statusBannerColor = '#00F0FF';
     var statusBannerTimer = 0;
@@ -258,6 +261,9 @@
         lastDelta: 0,
         lastEvent: '',
         lastEventTimer: 0,
+        dropping: null,
+        craneDelay: 0,
+        lastWasMiss: false,
         // Active moving block
         moving: {
           x: startX,
@@ -383,7 +389,7 @@
 
     function applyScore(playerId, delta, isLocal) {
       scoreMap[playerId] = (scoreMap[playerId] || 0) + delta;
-      if (isHost || isLocal) {
+      if (delta !== 0 && (isHost || isLocal)) {
         if (typeof api.addScore === 'function') {
           api.addScore(playerId, delta);
         }
@@ -403,16 +409,21 @@
       }
     }
 
-    function resolveDrop(playerId, forcedX, forcedW, isLocalAction, isBotAction) {
+    function resolveDrop(playerId, forcedX, forcedW, isLocalAction, isBotAction, forcedColorIdx) {
       var tower = getTower(playerId);
-      if (!tower || !tower.moving) return;
+      if (!tower) return;
+
+      var src = tower.dropping || tower.moving;
+      if (!src && typeof forcedX !== 'number') return;
 
       var top = tower.blocks[tower.blocks.length - 1];
-      var m = tower.moving;
-      var dropX = typeof forcedX === 'number' ? forcedX : m.x;
-      var dropW = typeof forcedW === 'number' ? clamp(forcedW, MIN_OVERLAP_W, MAX_BLOCK_W) : m.w;
-      var dropColor = m.colorIdx;
+      var dropX = typeof forcedX === 'number' ? forcedX : src.x;
+      var dropW = typeof forcedW === 'number' ? clamp(forcedW, MIN_OVERLAP_W, MAX_BLOCK_W) : src.w;
+      var dropColor = typeof forcedColorIdx === 'number' ? forcedColorIdx : (src ? src.colorIdx : tower.colorCursor);
       var dropWy = top.wy + BLOCK_H;
+
+      tower.moving = null;
+      tower.dropping = null;
 
       var dx = dropX - top.x;
       var absDx = Math.abs(dx);
@@ -421,6 +432,7 @@
       var overlapW = overlapRight - overlapLeft;
 
       var delta = 0;
+      var isMiss = false;
 
       if (absDx <= PERFECT_TOL) {
         // PERFECT ALIGNMENT
@@ -449,7 +461,7 @@
           flash: 1.0
         });
 
-        delta = 25 + tower.streak * 3;
+        delta = 25 + tower.streak * 4;
         tower.lastDelta = delta;
         tower.scoreFlash = 0.6;
         tower.lastEvent = expanded ? '+8px!' : 'KUSURSUZ';
@@ -486,10 +498,18 @@
         tower.currentW = overlapW;
 
         var ratio = clamp(overlapW / Math.max(1, top.w), 0, 1);
-        delta = 8 + Math.round(ratio * 10); // +8..+18
+        var isSliver = false;
+        if (ratio >= 0.65) {
+          delta = 10 + Math.round(((ratio - 0.65) / 0.35) * 8); // +10..+18
+        } else if (ratio >= 0.35) {
+          delta = 4 + Math.round(((ratio - 0.35) / 0.30) * 4); // +4..+8
+        } else {
+          delta = 0;
+          isSliver = true;
+        }
         tower.lastDelta = delta;
         tower.scoreFlash = 0.45;
-        tower.lastEvent = '+' + delta;
+        tower.lastEvent = isSliver ? '+0' : '+' + delta;
         tower.lastEventTimer = 0.55;
         applyScore(playerId, delta, isLocalAction);
 
@@ -522,13 +542,22 @@
             pushFallingPiece(cutX, dropWy, cutW, dropColor, kickDir, kickDir, false);
             pushSeamSparks(kickDir < 0 ? overlapLeft : overlapRight, dropWy + BLOCK_H / 2, getPalette(dropColor).light, 8);
           }
-          if (api.sfx && typeof api.sfx.good === 'function') api.sfx.good();
-          if (api.burst) api.burst(overlapLeft + overlapW / 2, sY, getPalette(dropColor).fill, 8);
-          if (api.popup) api.popup(overlapLeft + overlapW / 2, sY - 12, '+' + delta, '#FFE600');
-          setBanner('KES\u0130LD\u0130! +' + delta, '#FFE600', 0.45);
+          if (isSliver) {
+            if (api.sfx && typeof api.sfx.tap === 'function') api.sfx.tap();
+            if (api.burst) api.burst(overlapLeft + overlapW / 2, sY, '#FF9933', 6);
+            if (api.popup) api.popup(overlapLeft + overlapW / 2, sY - 12, '\u00c7OK KENAR! +0', '#FF9933');
+            setBanner('\u00c7OK KENAR! +0', '#FF9933', 0.6);
+          } else {
+            var hitCol = ratio >= 0.65 ? '#FFE600' : '#FF9933';
+            if (api.sfx && typeof api.sfx.good === 'function') api.sfx.good();
+            if (api.burst) api.burst(overlapLeft + overlapW / 2, sY, getPalette(dropColor).fill, 8);
+            if (api.popup) api.popup(overlapLeft + overlapW / 2, sY - 12, '+' + delta, hitCol);
+            setBanner('KES\u0130LD\u0130! +' + delta, hitCol, 0.45);
+          }
         }
       } else {
-        // COMPLETE MISS - penalty & instant fresh 130px base!
+        // COMPLETE MISS - heavy penalty & rebuild cooldown!
+        isMiss = true;
         tower.streak = 0;
         tower.misses += 1;
         tower.currentW = BASE_W;
@@ -539,7 +568,7 @@
         tower.lastEventTimer = 0.8;
         applyScore(playerId, delta, isLocalAction);
 
-        // Fresh 130px base on next level so tower continues smoothly without halting
+        // Fresh 130px base on next level so tower continues smoothly after cooldown
         var freshBase = makeBaseBlock(Math.round(dropWy / BLOCK_H), tower.colorCursor);
         tower.blocks.push(freshBase);
 
@@ -548,19 +577,20 @@
           var missDir = dropX + dropW / 2 < STAGE_CENTER_X ? -1 : 1;
           pushFallingPiece(dropX, dropWy, dropW, dropColor, missDir, missDir, true);
           redFlash = 0.46;
-          setBanner('ISKA! -8  \u2022  YEN\u0130 TABAN!', '#FF3366', 0.95);
+          setBanner('ISKA! ' + MISS_PENALTY + '  \u2022  YEN\u0130 TABAN!', '#FF3366', 0.95);
           if (api.sfx && typeof api.sfx.bad === 'function') api.sfx.bad();
           if (api.shake) api.shake(10);
           if (api.burst) api.burst(clamp(dropX + dropW / 2, STAGE_X + 20, STAGE_X + STAGE_W - 20), missY, '#FF3366', 16);
           if (api.popup) {
             api.popup(STAGE_CENTER_X, missY - 22, 'YEN\u0130 TABAN!', '#FF3366');
-            api.popup(STAGE_CENTER_X, missY + 4, '-8 PUAN', '#FF809F');
+            api.popup(STAGE_CENTER_X, missY + 4, MISS_PENALTY + ' PUAN', '#FF809F');
           }
         }
       }
 
       trimTowerBlocks(tower);
-      spawnNextMoving(tower);
+      tower.lastWasMiss = isMiss;
+      tower.craneDelay = isMiss ? MISS_RELOAD_DELAY : CRANE_RELOAD_DELAY;
 
       if (isLocalAction) {
         var newTop = tower.blocks[tower.blocks.length - 1];
@@ -572,11 +602,11 @@
       if (destroyed || !started || dropCooldown > 0) return;
       var pid = playerId || localId;
       var tower = getTower(pid);
-      if (!tower || !tower.moving) return;
+      if (!tower || !tower.moving || tower.dropping || tower.craneDelay > 0) return;
 
+      var top = tower.blocks[tower.blocks.length - 1];
       var isLocal = pid === localId;
-      var dropX = tower.moving.x;
-      var dropW = tower.moving.w;
+      var m = tower.moving;
 
       if (isLocal) {
         btnPress = 1.0;
@@ -584,19 +614,21 @@
         if (api.sfx && typeof api.sfx.tap === 'function') api.sfx.tap();
       }
 
-      resolveDrop(pid, dropX, dropW, isLocal, false);
-
-      if (isLocal && typeof api.sendAction === 'function') {
-        api.sendAction({
-          type: 'drop',
-          x: Math.round(dropX),
-          w: Math.round(dropW)
-        });
-      }
+      tower.dropping = {
+        x: m.x,
+        w: m.w,
+        wy: top.wy + BLOCK_H + HOVER_GAP,
+        targetWy: top.wy + BLOCK_H,
+        vy: 80,
+        colorIdx: m.colorIdx,
+        isLocal: isLocal
+      };
+      tower.moving = null;
     }
 
     function updateBotTower(tower, dt) {
       if (!isHost || !tower.isBot) return;
+      if (!tower.moving || tower.dropping || tower.craneDelay > 0) return;
       tower.botTimer -= dt;
       if (tower.botTimer > 0) return;
 
@@ -622,7 +654,7 @@
       }
 
       plannedX = clamp(plannedX, STAGE_X + 6, STAGE_X + STAGE_W - 6 - m.w);
-      resolveDrop(tower.playerId, plannedX, m.w, false, true);
+      resolveDrop(tower.playerId, plannedX, m.w, false, true, m.colorIdx);
 
       // Faster slightly near final 10s
       var tempo = currentTimeLeft <= 10 ? 0.85 : 1.0;
@@ -640,9 +672,16 @@
       cyanFlash = 0;
       goldFlash = 0;
       dropCooldown = 0;
+      heldKeys = {};
       fallingPieces = [];
       shockwaves = [];
       seamSparks = [];
+      for (var pid in towers) {
+        if (!Object.prototype.hasOwnProperty.call(towers, pid)) continue;
+        towers[pid].dropping = null;
+        towers[pid].craneDelay = 0;
+        towers[pid].lastWasMiss = false;
+      }
       setBanner('HIZALA VE BIRAK!', '#00F0FF', 1.2);
     }
 
@@ -685,22 +724,51 @@
           }
         }
 
-        // Slide moving block horizontally
-        var m = tower.moving;
-        if (m) {
-          m.speed = computeBlockSpeed(tower.floors);
-          if (pid === localId) {
-            m.trail.unshift({ x: m.x, w: m.w });
-            if (m.trail.length > 4) m.trail.pop();
+        // Physical falling block flight -> resolveDrop on landing
+        if (tower.dropping) {
+          var dr = tower.dropping;
+          dr.vy += GRAVITY * 1.4 * safeDt;
+          dr.wy -= dr.vy * safeDt;
+          if (dr.wy <= dr.targetWy) {
+            dr.wy = dr.targetWy;
+            var landedX = dr.x;
+            var landedW = dr.w;
+            var landedColor = dr.colorIdx;
+            var landedIsLocal = Boolean(dr.isLocal);
+            tower.dropping = null;
+            resolveDrop(pid, landedX, landedW, landedIsLocal, false, landedColor);
+            if (landedIsLocal && typeof api.sendAction === 'function') {
+              api.sendAction({
+                type: 'drop',
+                x: Math.round(landedX),
+                w: Math.round(landedW)
+              });
+            }
           }
-          m.x += m.dir * m.speed * safeDt;
-          var maxX = maxBoundBase - m.w;
-          if (m.x <= minBound) {
-            m.x = minBound;
-            m.dir = 1;
-          } else if (m.x >= maxX) {
-            m.x = maxX;
-            m.dir = -1;
+        } else if (tower.craneDelay > 0) {
+          // Crane reload pause before releasing next swinging block
+          tower.craneDelay = Math.max(0, tower.craneDelay - safeDt);
+          if (tower.craneDelay <= 0 && !tower.moving) {
+            spawnNextMoving(tower);
+          }
+        } else {
+          // Slide moving block horizontally
+          var m = tower.moving;
+          if (m) {
+            m.speed = computeBlockSpeed(tower.floors);
+            if (pid === localId) {
+              m.trail.unshift({ x: m.x, w: m.w });
+              if (m.trail.length > 4) m.trail.pop();
+            }
+            m.x += m.dir * m.speed * safeDt;
+            var maxX = maxBoundBase - m.w;
+            if (m.x <= minBound) {
+              m.x = minBound;
+              m.dir = 1;
+            } else if (m.x >= maxX) {
+              m.x = maxX;
+              m.dir = -1;
+            }
           }
         }
 
@@ -752,19 +820,50 @@
       if (playerId === localId) return;
       if (action.type === 'drop') {
         var tower = getTower(playerId);
-        if (!tower || !tower.moving) return;
-        var rx = typeof action.x === 'number' ? action.x : tower.moving.x;
-        var rw = typeof action.w === 'number' ? action.w : tower.moving.w;
-        resolveDrop(playerId, rx, rw, false, false);
+        if (!tower) return;
+        var rx = typeof action.x === 'number' ? action.x : (tower.moving ? tower.moving.x : STAGE_CENTER_X - tower.currentW / 2);
+        var rw = typeof action.w === 'number' ? action.w : (tower.moving ? tower.moving.w : tower.currentW);
+        var rc = tower.moving ? tower.moving.colorIdx : tower.colorCursor;
+        resolveDrop(playerId, rx, rw, false, false, rc);
       }
+    }
+
+    function normalizeKey(key) {
+      var k = String(key || '').toLowerCase();
+      if (k === ' ' || k === 'space' || k === 'spacebar') return 'space';
+      return k;
     }
 
     function onKeyDown(key) {
       if (destroyed || !started) return;
-      var k = String(key || '').toLowerCase();
-      if (k === ' ' || k === 'space' || k === 'spacebar' || k === 'enter' || k === 'arrowdown') {
+      var k = normalizeKey(key);
+      if (k === 'space' || k === 'enter' || k === 'arrowdown') {
+        if (heldKeys[k]) return;
+        heldKeys[k] = true;
         triggerLocalDrop(localId);
       }
+    }
+
+    function onKeyUp(key) {
+      var k = normalizeKey(key);
+      if (k) {
+        delete heldKeys[k];
+      }
+    }
+
+    function handleWindowKeyUp(e) {
+      if (!e) return;
+      if (e.key) onKeyUp(e.key);
+      if (e.code) onKeyUp(e.code);
+    }
+
+    function handleWindowBlur() {
+      heldKeys = {};
+    }
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('keyup', handleWindowKeyUp);
+      window.addEventListener('blur', handleWindowBlur);
     }
 
     // ---- Rendering helpers ----
@@ -993,10 +1092,12 @@
         var topBlock = blocks[blocks.length - 1];
 
         // Subtle alignment laser guide above top block
-        if (topBlock) {
+        if (topBlock && (lt.moving || lt.dropping)) {
           var topScreenY = worldToScreenY(topBlock.wy + BLOCK_H);
-          var moveBottomY = worldToScreenY((lt.moving ? lt.moving.wy : topBlock.wy + BLOCK_H) + HOVER_GAP);
-          var isAlignedNow = lt.moving && Math.abs(lt.moving.x - topBlock.x) <= PERFECT_TOL;
+          var guideBottomWy = lt.dropping ? lt.dropping.wy : (lt.moving.wy + HOVER_GAP);
+          var moveBottomY = worldToScreenY(guideBottomWy);
+          var activeX = lt.dropping ? lt.dropping.x : lt.moving.x;
+          var isAlignedNow = Math.abs(activeX - topBlock.x) <= PERFECT_TOL;
           ctx.fillStyle = isAlignedNow ? 'rgba(0, 255, 157, 0.70)' : 'rgba(0, 240, 255, 0.28)';
           for (var gy2 = Math.max(STAGE_Y, moveBottomY); gy2 < topScreenY; gy2 += 6) {
             ctx.fillRect(Math.round(topBlock.x), Math.round(gy2), 2, 3);
@@ -1017,10 +1118,40 @@
           drawPixelSlab(ctx, blk.x, by2, blk.w, BLOCK_H, blk.colorIdx, blk.isBase, blk.isPerfect, blk.flash, false);
         }
 
-        // Moving block + trail (with crisp hover gap above tower top)
+        // Actively falling block (physical drop flight)
+        var dr = lt.dropping;
+        if (dr) {
+          var dry = worldToScreenY(dr.wy + BLOCK_H);
+          var drPal = getPalette(dr.colorIdx);
+          // Crisp upward motion streak lines showing physical drop velocity
+          var streakH = Math.min(26, Math.max(6, Math.round(dr.vy * 0.06)));
+          ctx.save();
+          ctx.globalAlpha = 0.28;
+          ctx.fillStyle = drPal.light;
+          ctx.fillRect(Math.round(dr.x + 2), Math.round(dry - streakH), Math.max(2, Math.round(dr.w - 4)), streakH);
+          ctx.globalAlpha = 0.65;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(Math.round(dr.x + 4), Math.round(dry - streakH - 4), 2, streakH);
+          ctx.fillRect(Math.round(dr.x + dr.w - 6), Math.round(dry - streakH - 4), 2, streakH);
+          ctx.restore();
+
+          drawPixelSlab(ctx, dr.x, dry, dr.w, BLOCK_H, dr.colorIdx, false, false, 0.14, true);
+        }
+
+        // Moving block + trail (with crane cable & crisp hover gap above tower top)
         var m = lt.moving;
         if (m) {
           var my = worldToScreenY(m.wy + HOVER_GAP + BLOCK_H);
+          var mcx = Math.round(m.x + m.w / 2);
+
+          // Vertical crane cable from stage ceiling to moving block
+          if (my > STAGE_Y) {
+            ctx.fillStyle = '#3B4880';
+            ctx.fillRect(mcx - 1, STAGE_Y, 2, Math.max(0, Math.round(my - STAGE_Y - 4)));
+            ctx.fillStyle = '#00F0FF';
+            ctx.fillRect(mcx - 4, Math.round(my - 5), 8, 3);
+          }
+
           // Speed echo trail
           for (var t = m.trail.length - 1; t >= 0; t--) {
             var tr = m.trail[t];
@@ -1033,10 +1164,9 @@
           drawPixelSlab(ctx, m.x, my, m.w, BLOCK_H, m.colorIdx, false, false, 0, true);
 
           // Tiny arrow chevron above moving block center
-          var mcx = Math.round(m.x + m.w / 2);
           ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(mcx - 1, Math.round(my - 6), 2, 4);
-          ctx.fillRect(mcx - 3, Math.round(my - 8), 6, 2);
+          ctx.fillRect(mcx - 1, Math.round(my - 8), 2, 4);
+          ctx.fillRect(mcx - 3, Math.round(my - 10), 6, 2);
         }
       }
 
@@ -1111,17 +1241,41 @@
 
     function renderDropButton(ctx) {
       var lt = getLocalTower();
+      var isDropping = Boolean(lt && lt.dropping);
+      var isReloading = Boolean(lt && !lt.moving && !lt.dropping && lt.craneDelay > 0);
+      var isMissReload = Boolean(isReloading && lt && lt.lastWasMiss);
       var aligned = false;
       if (lt && lt.moving && lt.blocks.length > 0) {
         var top = lt.blocks[lt.blocks.length - 1];
         aligned = Math.abs(lt.moving.x - top.x) <= PERFECT_TOL;
       }
 
-      var pressOffset = Math.round(btnPress * 5);
+      var pressOffset = (isDropping || isReloading) ? 5 : Math.round(btnPress * 5);
       var btnFill = aligned ? '#00C982' : '#00D4E6';
       var btnTop = aligned ? '#70FFC6' : '#8CF8FF';
       var btnShadow = aligned ? '#005C3A' : '#005E6B';
       var btnBorder = aligned ? '#FFE600' : '#FFFFFF';
+      var labelColor = '#090A14';
+      var labelOutline = '#FFFFFF';
+      var subColor = '#102033';
+
+      if (isDropping) {
+        btnFill = '#2B5B84';
+        btnTop = '#4E89B8';
+        btnShadow = '#163047';
+        btnBorder = '#00F0FF';
+        labelColor = '#E6FBFF';
+        labelOutline = '#090A14';
+        subColor = '#9DDDF2';
+      } else if (isReloading) {
+        btnFill = isMissReload ? '#592038' : '#262C52';
+        btnTop = isMissReload ? '#853152' : '#3C457A';
+        btnShadow = isMissReload ? '#2E0F1C' : '#141833';
+        btnBorder = isMissReload ? '#FF3366' : '#5B68A8';
+        labelColor = isMissReload ? '#FFB3C6' : '#B8C4F0';
+        labelOutline = '#090A14';
+        subColor = isMissReload ? '#FF809F' : '#7E8BC2';
+      }
 
       // Dark arcade socket base
       drawBox(ctx, BTN_X, BTN_Y + 4, BTN_W, BTN_H, '#0A0B14', '#2C3666', null);
@@ -1147,9 +1301,17 @@
       ctx.fillRect(BTN_X + BTN_W - 15, capY + capH - 22, 5, 5);
 
       // Label
-      var labelColor = '#090A14';
-      drawText(ctx, aligned ? 'TAM H\u0130ZA!' : 'BLO\u011eU BIRAK!', BTN_X + BTN_W / 2, capY + 34, 24, labelColor, 'center', '#FFFFFF');
-      drawText(ctx, aligned ? 'KUSURSUZ \u015eANSI  [SPACE]' : 'DOKUN  \u2022  SPACE / ENTER', BTN_X + BTN_W / 2, capY + 61, 10, '#102033', 'center', null);
+      var mainText = aligned ? 'TAM H\u0130ZA!' : 'BLO\u011eU BIRAK!';
+      var subText = aligned ? 'KUSURSUZ \u015eANSI  [SPACE]' : 'DOKUN  \u2022  SPACE / ENTER';
+      if (isDropping) {
+        mainText = 'D\u00dc\u015e\u00dcYOR...';
+        subText = 'BLOK \u0130N\u0130YOR';
+      } else if (isReloading) {
+        mainText = isMissReload ? 'YEN\u0130 TABAN...' : 'V\u0130N\u00c7 HAZIRLANIYOR';
+        subText = isMissReload ? 'TOPARLANIYOR' : 'YEN\u0130 BLOK GEL\u0130YOR';
+      }
+      drawText(ctx, mainText, BTN_X + BTN_W / 2, capY + 34, isReloading ? 18 : 24, labelColor, 'center', labelOutline);
+      drawText(ctx, subText, BTN_X + BTN_W / 2, capY + 61, 10, subColor, 'center', null);
     }
 
     function renderMiniTower(ctx, tower, x, y, w, h) {
@@ -1211,7 +1373,7 @@
 
         var cardBorder = isLocal ? '#FFE600' : (isLeader ? '#00FF9D' : '#394278');
         if (tower && tower.scoreFlash > 0.2) {
-          cardBorder = tower.lastDelta >= 0 ? '#00FF9D' : '#FF3366';
+          cardBorder = tower.lastDelta > 0 ? '#00FF9D' : (tower.lastDelta < 0 ? '#FF3366' : '#FF9933');
         }
         drawBox(ctx, cx, CARD_Y, CARD_W, CARD_H, isLocal ? '#21264A' : '#191D38', cardBorder, '#090A14');
 
@@ -1251,7 +1413,7 @@
         // Score readout
         var scCol = '#FFFFFF';
         if (tower && tower.scoreFlash > 0.1) {
-          scCol = tower.lastDelta >= 0 ? '#00FF9D' : '#FF3366';
+          scCol = tower.lastDelta > 0 ? '#00FF9D' : (tower.lastDelta < 0 ? '#FF3366' : '#FF9933');
         }
         drawText(ctx, String(score), cx + CARD_W / 2, CARD_Y + 86, 18, scCol, 'center', '#090A14');
 
@@ -1278,6 +1440,11 @@
 
     function destroy() {
       destroyed = true;
+      heldKeys = {};
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('keyup', handleWindowKeyUp);
+        window.removeEventListener('blur', handleWindowBlur);
+      }
     }
 
     return {
@@ -1287,6 +1454,7 @@
       onPointerDown: onPointerDown,
       onRemoteAction: onRemoteAction,
       onKeyDown: onKeyDown,
+      onKeyUp: onKeyUp,
       destroy: destroy
     };
   }

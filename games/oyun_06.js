@@ -24,6 +24,13 @@
   var BELL_STEP = 100;
   var BELL_BONUS = 20;
 
+  // Anti-cheat & physical input limits
+  var MIN_HIT_INTERVAL = 0.072;
+  var MACRO_SAMPLE_COUNT = 10;
+  var MACRO_MAX_AVG_INTERVAL = 0.085;
+  var MACRO_MAX_STD_DEV = 0.006;
+  var OVERHEAT_DURATION = 0.7;
+
   // Layout geometry (strictly inside x:[10..350], y:[8..630])
   var TOP_X = 12;
   var TOP_Y = 10;
@@ -260,6 +267,13 @@
     var peakRate = 0;
     var localTotalHits = 0;
     var localPopupSide = 1;
+
+    // Press-and-release key latch & anti-macro guard
+    var heldKeys = {};
+    var keyListenersAttached = false;
+    var lastLocalHitTime = -1;
+    var recentHitIntervals = [];
+    var overheatTimer = 0;
 
     // Init decorative 32-bit background starfield & cyber sparks
     for (var sIdx = 0; sIdx < 28; sIdx++) {
@@ -551,8 +565,99 @@
       }
     }
 
+    function normalizeKey(key) {
+      return (key === ' ' || key === 'Space' || key === 'Spacebar') ? 'Space' : key;
+    }
+
+    function getInputTimeSeconds() {
+      if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
+        return performance.now() / 1000;
+      }
+      return elapsed;
+    }
+
+    function handleWindowKeyUp(e) {
+      if (!e) return;
+      if (e.code === 'Space') {
+        heldKeys.Space = false;
+      }
+      if (e.key !== undefined) {
+        onKeyUp(e.key);
+      }
+    }
+
+    function handleWindowBlur() {
+      heldKeys = {};
+    }
+
+    function attachKeyListeners() {
+      if (keyListenersAttached) return;
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('keyup', handleWindowKeyUp);
+        window.addEventListener('blur', handleWindowBlur);
+        keyListenersAttached = true;
+      }
+    }
+
+    function detachKeyListeners() {
+      if (!keyListenersAttached) return;
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('keyup', handleWindowKeyUp);
+        window.removeEventListener('blur', handleWindowBlur);
+      }
+      keyListenersAttached = false;
+    }
+
     function handleLocalInput() {
       if (destroyed || !started || currentTimeLeft <= 0) return;
+      if (overheatTimer > 0) return;
+
+      var now = getInputTimeSeconds();
+      if (lastLocalHitTime >= 0) {
+        var interval = now - lastLocalHitTime;
+        if (interval < MIN_HIT_INTERVAL) return;
+
+        if (interval > 0.25) {
+          recentHitIntervals = [];
+        } else {
+          recentHitIntervals.push(interval);
+          if (recentHitIntervals.length > MACRO_SAMPLE_COUNT) {
+            recentHitIntervals.shift();
+          }
+          if (recentHitIntervals.length >= MACRO_SAMPLE_COUNT) {
+            var sum = 0;
+            for (var ri = 0; ri < recentHitIntervals.length; ri++) {
+              sum += recentHitIntervals[ri];
+            }
+            var avg = sum / recentHitIntervals.length;
+            var varSum = 0;
+            for (var rj = 0; rj < recentHitIntervals.length; rj++) {
+              var diff = recentHitIntervals[rj] - avg;
+              varSum += diff * diff;
+            }
+            var stdDev = Math.sqrt(varSum / recentHitIntervals.length);
+            if (avg < MACRO_MAX_AVG_INTERVAL && stdDev < MACRO_MAX_STD_DEV) {
+              overheatTimer = OVERHEAT_DURATION;
+              recentHitIntervals = [];
+              lastLocalHitTime = now;
+              screenFlash = Math.max(screenFlash, 0.28);
+              screenFlashColor = '#FF3366';
+              if (typeof api.shake === 'function') {
+                api.shake(3.0);
+              }
+              if (api.sfx && typeof api.sfx.bad === 'function') {
+                api.sfx.bad();
+              }
+              if (typeof api.popup === 'function') {
+                api.popup(BTN_CX, BTN_Y + 40, 'A\u015eIRI ISINDI! BAS-BIRAK!', '#FF3366');
+              }
+              return;
+            }
+          }
+        }
+      }
+      lastLocalHitTime = now;
+
       if (isHost) {
         applyHit(localId, true, true);
       } else {
@@ -575,6 +680,11 @@
       currentTimeLeft = duration;
       peakRate = 0;
       localTotalHits = 0;
+      heldKeys = {};
+      lastLocalHitTime = -1;
+      recentHitIntervals = [];
+      overheatTimer = 0;
+      attachKeyListeners();
       for (var i = 0; i < players.length; i++) {
         states[players[i].id] = createPlayerState(players[i], i);
       }
@@ -605,6 +715,7 @@
       }
 
       // Decay global animations
+      if (overheatTimer > 0) overheatTimer = Math.max(0, overheatTimer - safeDt);
       if (buttonPress > 0) buttonPress = Math.max(0, buttonPress - safeDt * 7.8);
       if (hammerAnim > 0) hammerAnim = Math.max(0, hammerAnim - safeDt * 5.8);
       if (hammerFlash > 0) hammerFlash = Math.max(0, hammerFlash - safeDt);
@@ -730,8 +841,18 @@
 
     function onKeyDown(key) {
       if (destroyed || !started || currentTimeLeft <= 0) return;
-      if (key === ' ' || key === 'Space' || key === 'Spacebar' || key === 'Enter') {
+      var k = normalizeKey(key);
+      if (k === 'Space' || k === 'Enter') {
+        if (heldKeys[k]) return;
+        heldKeys[k] = true;
         handleLocalInput();
+      }
+    }
+
+    function onKeyUp(key) {
+      var k = normalizeKey(key);
+      if (k) {
+        heldKeys[k] = false;
       }
     }
 
@@ -1071,15 +1192,17 @@
 
     function renderBigButton(ctx, localSt) {
       var isOver = localSt && localSt.overchargeTimer > 0;
+      var isOverheated = overheatTimer > 0;
       var pressOffset = Math.round(buttonPress * 9);
       var lipH = Math.max(4, 14 - pressOffset);
-      var pulse = 0.5 + 0.5 * Math.sin(animTime * (isOver ? 16 : 5));
+      var pulse = 0.5 + 0.5 * Math.sin(animTime * (isOver || isOverheated ? 16 : 5));
 
       // Outer recessed arcade socket
-      drawBox(ctx, BTN_X - 4, BTN_Y - 4, BTN_W + 8, BTN_H + 8, '#090A15', isOver ? '#FFE600' : '#2C345E', '#05060C');
+      var socketBorder = isOverheated ? '#FF3366' : (isOver ? '#FFE600' : '#2C345E');
+      drawBox(ctx, BTN_X - 4, BTN_Y - 4, BTN_W + 8, BTN_H + 8, '#090A15', socketBorder, '#05060C');
 
       // Base 3D bottom lip (extruded depth)
-      var lipColor = isOver ? '#B85A00' : '#8F3E0A';
+      var lipColor = isOverheated ? '#8F1936' : (isOver ? '#B85A00' : '#8F3E0A');
       ctx.fillStyle = '#090A14';
       ctx.fillRect(BTN_X, BTN_Y + BTN_H - lipH - 2, BTN_W, lipH + 2);
       ctx.fillStyle = lipColor;
@@ -1088,16 +1211,20 @@
       // Movable top button face
       var faceY = BTN_Y + pressOffset;
       var faceH = BTN_H - lipH;
-      var faceBorder = hammerFlash > 0
-        ? '#FFFFFF'
-        : isOver
-          ? (pulse > 0.5 ? '#FFE600' : '#FF9933')
-          : '#FF9933';
-      var faceFill = hammerFlash > 0
-        ? (isOver ? '#705108' : '#572E10')
-        : isOver
-          ? '#3D2609'
-          : '#251C36';
+      var faceBorder = isOverheated
+        ? (pulse > 0.5 ? '#FF3366' : '#FF88AA')
+        : hammerFlash > 0
+          ? '#FFFFFF'
+          : isOver
+            ? (pulse > 0.5 ? '#FFE600' : '#FF9933')
+            : '#FF9933';
+      var faceFill = isOverheated
+        ? '#3A1424'
+        : hammerFlash > 0
+          ? (isOver ? '#705108' : '#572E10')
+          : isOver
+            ? '#3D2609'
+            : '#251C36';
 
       // Solid button face border & fill
       ctx.fillStyle = faceBorder;
@@ -1106,7 +1233,9 @@
       ctx.fillRect(BTN_X + 4, faceY + 4, BTN_W - 8, faceH - 8);
 
       // Inner neon bevel glow ring
-      ctx.fillStyle = isOver ? 'rgba(255, 230, 0, 0.25)' : 'rgba(255, 153, 51, 0.16)';
+      ctx.fillStyle = isOverheated
+        ? 'rgba(255, 51, 102, 0.28)'
+        : (isOver ? 'rgba(255, 230, 0, 0.25)' : 'rgba(255, 153, 51, 0.16)');
       ctx.fillRect(BTN_X + 8, faceY + 8, BTN_W - 16, 6);
       ctx.fillRect(BTN_X + 8, faceY + faceH - 12, BTN_W - 16, 4);
 
@@ -1114,8 +1243,8 @@
       for (var stIdx = 0; stIdx < 5; stIdx++) {
         var stripeY = faceY + 34 + stIdx * 20;
         if (stripeY + 10 > faceY + faceH - 14) break;
-        ctx.fillStyle = isOver ? '#FFE600' : '#FF9933';
-        ctx.globalAlpha = 0.28 + 0.18 * (isOver ? pulse : 0);
+        ctx.fillStyle = isOverheated ? '#FF3366' : (isOver ? '#FFE600' : '#FF9933');
+        ctx.globalAlpha = 0.28 + 0.18 * (isOver || isOverheated ? pulse : 0);
         ctx.fillRect(BTN_X + 12, stripeY, 8, 10);
         ctx.fillRect(BTN_X + BTN_W - 20, stripeY, 8, 10);
       }
@@ -1124,11 +1253,11 @@
       // Subtle corner labels inside button top strip
       drawText(
         ctx,
-        isOver ? '\u26a1 TURBO AKT\u0130F' : 'BA\u015ePARMAK',
+        isOverheated ? '\u26a0 A\u015eIRI ISINDI!' : (isOver ? '\u26a1 TURBO AKT\u0130F' : 'BA\u015ePARMAK'),
         BTN_X + 18,
         faceY + 20,
         8.5,
-        isOver ? '#FFE600' : '#FFB866',
+        isOverheated ? '#FF6688' : (isOver ? '#FFE600' : '#FFB866'),
         'left',
         '#090A14'
       );
@@ -1201,11 +1330,20 @@
       ctx.restore();
 
       // Main action CTA label inside lower strip of button
-      var ctaText = isOver
-        ? '\u26a1 VUR!  +' + HIT_POINTS_OVERCHARGE + ' x2'
-        : 'VUR!  +' + HIT_POINTS_NORMAL;
-      var ctaCol = isOver ? '#FFFFFF' : '#FFE600';
-      drawText(ctx, ctaText, BTN_CX, faceY + faceH - 22, 16, ctaCol, 'center', '#090A14');
+      var ctaText = isOverheated
+        ? 'BAS-BIRAK!'
+        : isOver
+          ? '\u26a1 VUR!  +' + HIT_POINTS_OVERCHARGE + ' x2'
+          : 'VUR!  +' + HIT_POINTS_NORMAL;
+      var ctaCol = isOverheated ? '#FF6688' : (isOver ? '#FFFFFF' : '#FFE600');
+      drawText(ctx, ctaText, BTN_CX, faceY + faceH - 29, 15, ctaCol, 'center', '#090A14');
+
+      // Subtitle showing press-and-release instruction or overheat warning
+      var subText = isOverheated
+        ? 'A\u015eIRI ISINDI!'
+        : 'DOKUN / SPACE (BAS-BIRAK!)';
+      var subCol = isOverheated ? '#FFE600' : (isOver ? '#FFE600' : '#B8C4EE');
+      drawText(ctx, subText, BTN_CX, faceY + faceH - 12, 8.5, subCol, 'center', '#090A14');
 
       // First-time prompt pulse cue before first hit
       if (localTotalHits === 0 && elapsed < 4.0) {
@@ -1350,11 +1488,13 @@
       renderBigButton(ctx, localSt);
       renderBottomCards(ctx);
 
-      // Subtle screen edge flash on overcharge / bell celebration
+      // Subtle screen edge flash on overcharge / bell celebration / overheat
       if (screenFlash > 0) {
-        ctx.fillStyle = screenFlashColor === '#FF9933'
-          ? 'rgba(255, 153, 51, ' + (screenFlash * 0.25).toFixed(3) + ')'
-          : 'rgba(255, 230, 0, ' + (screenFlash * 0.22).toFixed(3) + ')';
+        ctx.fillStyle = screenFlashColor === '#FF3366'
+          ? 'rgba(255, 51, 102, ' + (screenFlash * 0.28).toFixed(3) + ')'
+          : screenFlashColor === '#FF9933'
+            ? 'rgba(255, 153, 51, ' + (screenFlash * 0.25).toFixed(3) + ')'
+            : 'rgba(255, 230, 0, ' + (screenFlash * 0.22).toFixed(3) + ')';
         ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
       }
 
@@ -1379,6 +1519,10 @@
 
     function destroy() {
       destroyed = true;
+      detachKeyListeners();
+      heldKeys = {};
+      recentHitIntervals = [];
+      overheatTimer = 0;
       shockRings = [];
       sparks = [];
       bgBolts = [];
@@ -1391,6 +1535,7 @@
       onPointerDown: onPointerDown,
       onRemoteAction: onRemoteAction,
       onKeyDown: onKeyDown,
+      onKeyUp: onKeyUp,
       destroy: destroy
     };
   }

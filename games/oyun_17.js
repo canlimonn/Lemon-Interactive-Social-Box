@@ -17,11 +17,11 @@
   var LOGICAL_H = 640;
 
   // Game configuration constants
-  var TOTAL_ROUNDS = 8;
+  var TOTAL_ROUNDS = 6;
   var START_TOKENS = 100;
   var MAX_TOKENS = 100;
-  var BID_DURATION = 5.0;
-  var REVEAL_DURATION = 1.5;
+  var BID_DURATION = 13.0;
+  var REVEAL_DURATION = 2.8;
   var FINAL_BONUS_DURATION = 1.4;
   var PASS_TOKEN_GAIN = 3;
   var PASS_SCORE_GAIN = 4;
@@ -31,11 +31,9 @@
 
   var ROUND_REWARDS = [
     { reward: 25, isBig: false },
-    { reward: 25, isBig: false },
     { reward: 35, isBig: false },
     { reward: 55, isBig: true },
     { reward: 25, isBig: false },
-    { reward: 35, isBig: false },
     { reward: 35, isBig: false },
     { reward: 55, isBig: true }
   ];
@@ -260,7 +258,7 @@
     var currentTimeLeft = duration;
 
     // Round & phase state
-    var roundIndex = 0; // 0..7
+    var roundIndex = 0; // 0..5
     var phase = 'bidding'; // 'bidding' | 'reveal' | 'final_bonus' | 'done'
     var phaseTimer = BID_DURATION;
     var allLockedPause = -1;
@@ -428,7 +426,7 @@
       }
 
       // 'hard' AI: models opponents' budgets and aggression, saves for Big Rounds
-      var nextIsBig = (rIdx + 1 === 3 || rIdx + 1 === 7);
+      var nextIsBig = !!(ROUND_REWARDS[rIdx + 1] && ROUND_REWARDS[rIdx + 1].isBig);
       var oppEstimates = [];
       for (var i = 0; i < players.length; i++) {
         var opp = players[i];
@@ -456,7 +454,7 @@
           : (oppEstimates[mid - 1] + oppEstimates[mid]) / 2;
       }
 
-      // Tactical pass on non-big rounds to stockpile for Big Reward rounds (4 & 8)
+      // Tactical pass on non-big rounds to stockpile for Big Reward rounds (3 & 6)
       if (!isBig && rem >= 2) {
         if ((nextIsBig && tokens < estMedian * (rem - 0.5) && rng() < 0.34) ||
             (cfg.reward <= 25 && tokens < 32 && rng() < 0.25)) {
@@ -493,6 +491,7 @@
 
     function setupRound(rIdx) {
       roundIndex = rIdx;
+      if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundIndex + 1, TOTAL_ROUNDS);
       phase = 'bidding';
       phaseTimer = BID_DURATION;
       allLockedPause = -1;
@@ -561,7 +560,7 @@
       }
 
       if (allPlayersLocked() && allLockedPause < 0) {
-        allLockedPause = 0.22;
+        allLockedPause = 0.6;
       }
     }
 
@@ -1042,8 +1041,8 @@
         pst.lastSeenApiScore = apiSc;
       }
 
-      // Safety net if global 60s timer is almost out before round 8 finished
-      if (isHost && !finalBonusApplied && currentTimeLeft <= 0.15) {
+      // Safety net if global timer is almost out in non-turn-based mode
+      if (isHost && !api.turnBased && !finalBonusApplied && currentTimeLeft <= 0.15) {
         if (phase === 'bidding') {
           resolveRoundAsHost();
         }
@@ -1191,6 +1190,7 @@
         if (isHost) return;
         if (action.data) {
           roundIndex = action.data.round;
+          if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundIndex + 1, TOTAL_ROUNDS);
           applyRevealResult(action.data);
         }
       } else if (action.type === 'final_bonus') {
@@ -1334,7 +1334,7 @@
 
       // Header Rule / Median strip (y = 102)
       if (phase === 'final_bonus' || phase === 'done') {
-        drawText(ctx, '★ 8. TUR SONU JETON BONUSU ★', 180, TABLE_Y + 18, 10, '#FFE600', 'center', '#090A14');
+        drawText(ctx, '★ ' + TOTAL_ROUNDS + '. TUR SONU JETON BONUSU ★', 180, TABLE_Y + 18, 10, '#FFE600', 'center', '#090A14');
       } else if (phase === 'reveal' && revealData) {
         if (revealData.median !== null) {
           drawText(
@@ -1954,6 +1954,8 @@
       title: GAME_TITLE,
       genre: GAME_GENRE,
       duration: GAME_DURATION,
+      turnBased: true,
+      totalRounds: 6,
       accent: GAME_ACCENT,
       ruleText: GAME_RULE,
       create: createInstance

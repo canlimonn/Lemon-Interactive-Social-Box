@@ -53,27 +53,28 @@
   var PTS_SUPER_BASE = 20;
   var PTS_SPIKY = -12;
   var PTS_SHADOW = -10;
+  var PTS_EMPTY_TAP = -4;
   var FRENZY_TIME = 10;
 
   // Bot difficulty profiles
   var BOT_CONFIGS = {
     easy: {
-      catchChance: 0.58,
-      fakeError: 0.18,
-      delayMin: 0.62,
-      delayMax: 1.28
+      catchChance: 0.60,
+      fakeError: 0.24,
+      delayMin: 0.38,
+      delayMax: 0.82
     },
     normal: {
-      catchChance: 0.76,
-      fakeError: 0.09,
-      delayMin: 0.48,
-      delayMax: 1.02
+      catchChance: 0.78,
+      fakeError: 0.13,
+      delayMin: 0.28,
+      delayMax: 0.64
     },
     hard: {
-      catchChance: 0.88,
-      fakeError: 0.035,
-      delayMin: 0.34,
-      delayMax: 0.76
+      catchChance: 0.89,
+      fakeError: 0.06,
+      delayMin: 0.20,
+      delayMax: 0.46
     }
   };
 
@@ -327,7 +328,7 @@
     // Falling items & spawning state
     var items = [];
     var nextItemId = 1;
-    var spawnTimer = 0.22;
+    var spawnTimer = 0.16;
     var consecutiveFakes = 0;
     var firstSpawnDone = false;
     var lastLaneUsed = -1;
@@ -474,8 +475,9 @@
             });
           }
         } else {
-          // Fake item (spiky or shadow)
-          if (roll < cfg.fakeError) {
+          // Fake item (spiky or shadow) - disguised fakes fool bots slightly more often
+          var effectiveFakeErr = item.disguiseY > 0 ? Math.min(0.45, cfg.fakeError * 1.25) : cfg.fakeError;
+          if (roll < effectiveFakeErr) {
             st.botQueue.push({
               timer: delay,
               action: 'tap',
@@ -496,22 +498,23 @@
       var r = rng();
       var chosen = 'gold';
       if (frenzyActive) {
-        // Lemon Rain final 10s: richer gold & super mix
-        if (r < 0.52) {
+        // Lemon Rain final 10s: fast chaotic ~51% fake mix with high super bonus
+        if (r < 0.33) {
           chosen = 'gold';
-        } else if (r < 0.70) {
+        } else if (r < 0.49) {
           chosen = 'super';
-        } else if (r < 0.87) {
+        } else if (r < 0.77) {
           chosen = 'spiky';
         } else {
           chosen = 'shadow';
         }
       } else {
-        if (r < 0.48) {
+        // ~52% fakes (28% spiky + 24% shadow) for high-tension reflex fake-outs
+        if (r < 0.36) {
           chosen = 'gold';
-        } else if (r < 0.60) {
+        } else if (r < 0.48) {
           chosen = 'super';
-        } else if (r < 0.82) {
+        } else if (r < 0.76) {
           chosen = 'spiky';
         } else {
           chosen = 'shadow';
@@ -520,8 +523,8 @@
 
       if (!isRealLemon(chosen)) {
         consecutiveFakes += 1;
-        if (consecutiveFakes > 2) {
-          chosen = rng() < 0.22 ? 'super' : 'gold';
+        if (consecutiveFakes > 3) {
+          chosen = rng() < 0.25 ? 'super' : 'gold';
           consecutiveFakes = 0;
         }
       } else {
@@ -536,7 +539,7 @@
         var blocked = false;
         for (var i = 0; i < items.length; i++) {
           var it = items[i];
-          if (it.lane === lane && it.y < ARENA_Y + 92) {
+          if (it.lane === lane && it.y < ARENA_Y + 64) {
             blocked = true;
             break;
           }
@@ -570,17 +573,21 @@
       var type = pickItemType();
       var progress = clamp(elapsed / Math.max(1, duration), 0, 1);
 
-      // Smoothly escalating fall speed + frenzy boost
-      var baseSpeed = 122 + progress * 58;
+      // Fast arcade rain fall speed + strong frenzy surge
+      var baseSpeed = 188 + progress * 118;
       if (frenzyActive) {
-        baseSpeed += 42;
+        baseSpeed += 68;
       }
       if (type === 'super') {
         baseSpeed *= 1.14;
       } else if (type === 'spiky') {
-        baseSpeed *= 1.04;
+        baseSpeed *= 1.05;
       }
-      var speed = baseSpeed + (rng() * 24 - 12);
+      var speed = baseSpeed + (rng() * 28 - 14);
+
+      // Bukalemun Yem (Disguised Fake): 35% of spiky/shadow start disguised as golden shimmer
+      var isDisguisedFake = !isRealLemon(type) && rng() < 0.35;
+      var disguiseY = isDisguisedFake ? (ARENA_Y + 90 + rng() * 65) : 0;
 
       var item = {
         id: nextItemId++,
@@ -590,13 +597,16 @@
         type: type,
         speed: speed,
         phase: rng() * Math.PI * 2,
-        wobbleAmp: type === 'super' ? 2.5 : (type === 'shadow' ? 1.5 : 0)
+        wobbleAmp: isDisguisedFake ? 5.5 : (type === 'super' ? 2.5 : (type === 'shadow' ? 1.5 : 0)),
+        disguiseY: disguiseY,
+        revealed: !isDisguisedFake,
+        revealFlash: 0
       };
 
       items.push(item);
 
       nozzleFlash[lane] = 0.28;
-      if (type === 'gold') {
+      if (type === 'gold' || isDisguisedFake) {
         nozzleColor[lane] = '#FFE600';
       } else if (type === 'super') {
         nozzleColor[lane] = '#00F0FF';
@@ -639,6 +649,13 @@
         st.pulseColor = '#FF3366';
         st.scoreFlash = 0.45;
         st.scoreFlashColor = '#FF3366';
+      } else if (itemType === 'empty') {
+        pts = typeof ptsOverride === 'number' ? ptsOverride : PTS_EMPTY_TAP;
+        st.streak = 0;
+        st.pulseTimer = 0.36;
+        st.pulseColor = '#FF6B4A';
+        st.scoreFlash = 0.36;
+        st.scoreFlashColor = '#FF6B4A';
       } else {
         pts = typeof ptsOverride === 'number' ? ptsOverride : PTS_SHADOW;
         st.streak = 0;
@@ -730,6 +747,19 @@
           if (api.sfx && typeof api.sfx.bad === 'function') {
             api.sfx.bad();
           }
+        } else if (itemType === 'empty') {
+          if (lane >= 0 && lane < 4) chuteFlashColor[lane] = '#FF6B4A';
+          screenFlash = Math.max(screenFlash, 0.24);
+          screenFlashColor = '#FF3366';
+          if (typeof api.shake === 'function') {
+            api.shake(3);
+          }
+          if (typeof api.popup === 'function') {
+            api.popup(popX, popY, '-4 BO\u015e!', '#FF6B4A');
+          }
+          if (api.sfx && typeof api.sfx.bad === 'function') {
+            api.sfx.bad();
+          }
         } else {
           // shadow fake
           if (lane >= 0 && lane < 4) chuteFlashColor[lane] = '#B366FF';
@@ -808,16 +838,37 @@
         return;
       }
 
-      // Subtle visual ripple if tapping empty space inside arena (no penalty)
+      // Empty-Air Panic Tap Penalty inside arena
       if (x >= ARENA_X && x <= ARENA_X + ARENA_W && y >= ARENA_Y && y <= ARENA_Y + ARENA_H) {
         tapRipples.push({
           x: x,
           y: y,
-          life: 0.22,
-          maxLife: 0.22
+          life: 0.24,
+          maxLife: 0.24
         });
-        if (api.sfx && typeof api.sfx.tap === 'function') {
-          api.sfx.tap();
+        var emptyLane = -1;
+        for (var li = 0; li < 4; li++) {
+          if (Math.abs(x - CHUTE_CENTERS[li]) <= CHUTE_W / 2) {
+            emptyLane = li;
+            break;
+          }
+        }
+        var emptyPts = applyPlayerTapOutcome(
+          localId,
+          'empty',
+          PTS_EMPTY_TAP,
+          true,
+          isHost,
+          x,
+          y,
+          emptyLane
+        );
+        if (!isHost && typeof api.sendAction === 'function') {
+          api.sendAction({
+            type: 'tap_item',
+            itemType: 'empty',
+            pts: emptyPts
+          });
         }
       }
     }
@@ -842,10 +893,30 @@
       if (bestIdx >= 0) {
         tapItemAtIndex(bestIdx);
       } else {
-        chuteFlash[laneIndex] = 0.16;
-        chuteFlashColor[laneIndex] = '#4D5C99';
-        if (api.sfx && typeof api.sfx.tap === 'function') {
-          api.sfx.tap();
+        var emptyX = CHUTE_CENTERS[laneIndex];
+        var emptyY = ARENA_Y + ARENA_H - 64;
+        tapRipples.push({
+          x: emptyX,
+          y: emptyY,
+          life: 0.24,
+          maxLife: 0.24
+        });
+        var emptyPts = applyPlayerTapOutcome(
+          localId,
+          'empty',
+          PTS_EMPTY_TAP,
+          true,
+          isHost,
+          emptyX,
+          emptyY,
+          laneIndex
+        );
+        if (!isHost && typeof api.sendAction === 'function') {
+          api.sendAction({
+            type: 'tap_item',
+            itemType: 'empty',
+            pts: emptyPts
+          });
         }
       }
     }
@@ -858,7 +929,7 @@
       frenzyIntroFlash = 0;
       items = [];
       nextItemId = 1;
-      spawnTimer = 0.2;
+      spawnTimer = 0.16;
       consecutiveFakes = 0;
       firstSpawnDone = false;
       lastLaneUsed = -1;
@@ -935,14 +1006,14 @@
         if (spawnTimer <= 0) {
           spawnItem();
           // Occasional paired drop during Lemon Rain frenzy
-          if (frenzyActive && rng() < 0.22) {
+          if (frenzyActive && rng() < 0.26) {
             spawnItem();
           }
           var progress = clamp(elapsed / Math.max(1, duration), 0, 1);
           var baseInterval = frenzyActive
-            ? (0.31 + rng() * 0.14)
-            : (0.68 - progress * 0.18 + rng() * 0.16);
-          spawnTimer = Math.max(0.24, baseInterval);
+            ? (0.20 + rng() * 0.12)
+            : (0.41 - progress * 0.08 + rng() * 0.11);
+          spawnTimer = Math.max(0.18, baseInterval);
         }
       }
 
@@ -951,8 +1022,25 @@
       for (var i = items.length - 1; i >= 0; i--) {
         var it = items[i];
         it.y += it.speed * safeDt;
+
+        // Bukalemun Yem snap-reveal once item crosses disguiseY
+        if (it.disguiseY > 0 && !it.revealed && it.y >= it.disguiseY) {
+          it.revealed = true;
+          it.revealFlash = 0.24;
+          it.wobbleAmp = it.type === 'shadow' ? 1.5 : 0;
+          var snapCol = it.type === 'spiky' ? '#FF3366' : '#B366FF';
+          spawnShockRing(it.x, it.y, 34, snapCol, 2);
+          spawnSparks(it.x, it.y, snapCol, 6);
+        }
+        if (it.revealFlash > 0) {
+          it.revealFlash = Math.max(0, it.revealFlash - safeDt);
+        }
+
         if (it.wobbleAmp > 0) {
-          it.x = CHUTE_CENTERS[it.lane] + Math.sin(animTime * 7 + it.phase) * it.wobbleAmp;
+          var wobbleFreq = !it.revealed ? 10.5 : 7;
+          it.x = CHUTE_CENTERS[it.lane] + Math.sin(animTime * wobbleFreq + it.phase) * it.wobbleAmp;
+        } else {
+          it.x += (CHUTE_CENTERS[it.lane] - it.x) * Math.min(1, safeDt * 18);
         }
 
         // Check if item fell past bottom edge of arena
@@ -1075,7 +1163,8 @@
         itemType !== 'gold' &&
         itemType !== 'super' &&
         itemType !== 'spiky' &&
-        itemType !== 'shadow'
+        itemType !== 'shadow' &&
+        itemType !== 'empty'
       ) {
         return;
       }
@@ -1088,6 +1177,8 @@
         safePts = isFinite(rawPts) ? clamp(Math.round(rawPts), PTS_SUPER_BASE, PTS_SUPER_BASE * MAX_MULT) : PTS_SUPER_BASE;
       } else if (itemType === 'spiky') {
         safePts = PTS_SPIKY;
+      } else if (itemType === 'empty') {
+        safePts = PTS_EMPTY_TAP;
       } else {
         safePts = PTS_SHADOW;
       }
@@ -1193,6 +1284,25 @@
       var sy = Math.round(it.y - spriteSize / 2);
       var pulse = 0.5 + 0.5 * Math.sin(animTime * 9 + it.phase);
 
+      // Bukalemun Yem (Disguised Fake): warm shimmering golden tint while above disguiseY
+      if (!it.revealed && it.disguiseY > 0 && it.y < it.disguiseY) {
+        var shimmer = 0.5 + 0.5 * Math.sin(animTime * 18 + it.phase);
+        ctx.fillStyle = 'rgba(255, 224, 30, ' + (0.20 + shimmer * 0.16).toFixed(3) + ')';
+        ctx.fillRect(sx - 5, sy - 5, spriteSize + 10, spriteSize + 10);
+        drawSpriteGrid(ctx, SPRITE_GOLD, sx, sy, ITEM_SPRITE_SCALE);
+        // Subtle warm golden shimmer tint overlay so observant eyes notice the fake-out
+        ctx.fillStyle = 'rgba(255, 196, 0, ' + (0.12 + shimmer * 0.16).toFixed(3) + ')';
+        ctx.fillRect(sx + 4, sy + 6, spriteSize - 8, spriteSize - 12);
+        if (Math.floor(animTime * 11 + it.phase) % 2 === 0) {
+          var dsX = sx + spriteSize - 8;
+          var dsY = sy + 8;
+          ctx.fillStyle = '#FFF3A0';
+          ctx.fillRect(dsX - 3, dsY, 7, 2);
+          ctx.fillRect(dsX, dsY - 3, 2, 7);
+        }
+        return;
+      }
+
       if (it.type === 'gold') {
         // Warm golden halo + orbiting white pixel twinkle
         ctx.fillStyle = 'rgba(255, 230, 0, ' + (0.14 + pulse * 0.1).toFixed(3) + ')';
@@ -1232,6 +1342,11 @@
         ctx.fillStyle = 'rgba(255, 51, 102, ' + (0.16 + pulse * 0.12).toFixed(3) + ')';
         ctx.fillRect(sx - 3 + jx, sy - 3, spriteSize + 6, spriteSize + 6);
         drawSpriteGrid(ctx, SPRITE_SPIKY, sx + jx, sy, ITEM_SPRITE_SCALE);
+        if (it.revealFlash > 0) {
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(sx - 4 + jx, sy - 4, spriteSize + 8, spriteSize + 8);
+        }
       } else {
         // Pale purple ghostly decoy with pale dashed frame + X sprite
         ctx.save();
@@ -1242,6 +1357,12 @@
         ctx.strokeRect(sx - 4, sy - 4, spriteSize + 8, spriteSize + 8);
         ctx.setLineDash([]);
         drawSpriteGrid(ctx, SPRITE_SHADOW, sx, sy, ITEM_SPRITE_SCALE);
+        if (it.revealFlash > 0) {
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(sx - 5, sy - 5, spriteSize + 10, spriteSize + 10);
+        }
         ctx.restore();
       }
     }
@@ -1259,7 +1380,7 @@
       ctx.clip();
 
       // Render 4 vertical rain chutes
-      var rainScroll = (animTime * (frenzyActive ? 160 : 85)) % 36;
+      var rainScroll = (animTime * (frenzyActive ? 230 : 135)) % 36;
       for (var lane = 0; lane < 4; lane++) {
         var cx = CHUTE_CENTERS[lane];
         var lx = Math.round(cx - CHUTE_W / 2);
@@ -1305,14 +1426,14 @@
         drawText(ctx, String(lane + 1), cx, CLIP_Y + CLIP_H - 13, 9, '#8D99D1', 'center', '#0B0C18');
       }
 
-      // Subtle empty-space tap ripples
+      // Empty-tap penalty ripples
       for (var tr = 0; tr < tapRipples.length; tr++) {
         var rp = tapRipples[tr];
         var tProg = 1 - rp.life / rp.maxLife;
         var rad = 6 + tProg * 16;
         ctx.save();
-        ctx.globalAlpha = (1 - tProg) * 0.45;
-        ctx.strokeStyle = '#7988C9';
+        ctx.globalAlpha = (1 - tProg) * 0.65;
+        ctx.strokeStyle = '#FF6B4A';
         ctx.lineWidth = 2;
         ctx.strokeRect(Math.round(rp.x - rad), Math.round(rp.y - rad), Math.round(rad * 2), Math.round(rad * 2));
         ctx.restore();

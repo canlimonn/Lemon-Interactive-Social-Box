@@ -6,9 +6,9 @@
   var LOGICAL_H = 640;
   var GRID_SIZE = 8;
   var CELL_COUNT = 64;
-  var TOTAL_ROUNDS = 3;
-  var DRAW_DURATION = 19.0;
-  var REVEAL_DURATION = 1.0;
+  var TOTAL_ROUNDS = 4;
+  var DRAW_DURATION = 25.0;
+  var REVEAL_DURATION = 3.2;
   var WRONG_COOLDOWN = 2.4;
   var RANK_POINTS = [30, 20, 12];
   var DRAWER_BONUS = 20;
@@ -507,7 +507,7 @@
       if (order.length === 0 && players.length > 0) {
         order.push(players[0].id);
       }
-      // Put other players in rounds 2 and 3
+      // Put other players in rounds 2..TOTAL_ROUNDS
       for (var r = 1; r < TOTAL_ROUNDS; r++) {
         if (others.length > 0) {
           order.push(others[(r - 1) % others.length]);
@@ -561,6 +561,7 @@
     function hostStartRound(roundNum) {
       if (!isHost) return;
       state.round = roundNum;
+      if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundNum, TOTAL_ROUNDS);
       state.phase = 'drawing';
       state.phaseTime = DRAW_DURATION;
       state.elapsedInRound = 0;
@@ -1641,6 +1642,7 @@
       if (!payload || typeof payload !== 'object') return;
       if (payload.type === 'round_start') {
         state.round = Number(payload.round) || 1;
+        if (typeof api.setTurnInfo === 'function') api.setTurnInfo(state.round, TOTAL_ROUNDS);
         state.phase = 'drawing';
         state.phaseTime = Number(payload.phaseTime) || DRAW_DURATION;
         state.elapsedInRound = 0;
@@ -1716,6 +1718,8 @@
       genre: 'Parti',
       category: 'Parti',
       duration: 60,
+      turnBased: true,
+      totalRounds: 4,
       accent: '#00F0FF',
       ruleText: '8x8 tuvalde gizli kavramı çiz, diğerleri 6 şıktan en hızlı bilsin!',
       create: createGame

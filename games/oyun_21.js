@@ -17,12 +17,12 @@
   var LOGICAL_W = 360;
   var LOGICAL_H = 640;
 
-  // Match pacing (2 rounds inside 45s with small safety margin)
-  var TOTAL_ROUNDS = 2;
-  var CLUE_DURATION = 9.8;
-  var VOTE_DURATION = 9.8;
-  var REVEAL_DURATION = 2.5;
-  var FAST_FINISH_BUFFER = 0.65;
+  // Match pacing (4 turn-based rounds with comfortable phase timers + fast early-advance)
+  var TOTAL_ROUNDS = 4;
+  var CLUE_DURATION = 18.0;
+  var VOTE_DURATION = 18.0;
+  var REVEAL_DURATION = 3.8;
+  var FAST_FINISH_BUFFER = 0.75;
 
   // Scoring rules
   var SCORE_CORRECT_VOTE = 25;
@@ -95,7 +95,7 @@
     Q: '#7429CC'
   };
 
-  // 18 custom 12x12 pixel art clue icons (3 per theme)
+  // 48 custom 12x12 pixel art clue icons (3 per theme across 16 themes)
   var ICONS = {
     // KAHVE
     fincan: {
@@ -162,11 +162,11 @@
       ]
     },
 
-    // ROKET
+    // UZAY
     mekik: {
       id: 'mekik',
       label: 'MEKİK',
-      themeId: 'roket',
+      themeId: 'uzay',
       strength: 2,
       accent: '#00F0FF',
       rows: [
@@ -187,7 +187,7 @@
     gezegen: {
       id: 'gezegen',
       label: 'GEZEGEN',
-      themeId: 'roket',
+      themeId: 'uzay',
       strength: 2,
       accent: '#B366FF',
       rows: [
@@ -208,7 +208,7 @@
     kask: {
       id: 'kask',
       label: 'KASK',
-      themeId: 'roket',
+      themeId: 'uzay',
       strength: 1,
       accent: '#00F0FF',
       rows: [
@@ -485,6 +485,656 @@
         '............',
         '............'
       ]
+    },
+
+    // SİNEMA
+    klaket: {
+      id: 'klaket',
+      label: 'KLAKET',
+      themeId: 'sinema',
+      strength: 2,
+      accent: '#FFE600',
+      rows: [
+        '.KKKKKKKKKK.',
+        'KWWKKWWKKWWK',
+        'KKWWKKWWKKWK',
+        'KKKKKKKKKKKK',
+        'KDDDDDDDDDDK',
+        'KDDWWWWWWDDK',
+        'KDDDDDDDDDDK',
+        'KDDSSDDSSDDK',
+        'KDDDDDDDDDDK',
+        'KDDYYYYYYDDK',
+        '.KKKKKKKKKK.',
+        '............'
+      ]
+    },
+    misir: {
+      id: 'misir',
+      label: 'MISIR',
+      themeId: 'sinema',
+      strength: 2,
+      accent: '#FF3366',
+      rows: [
+        '...KK..KK...',
+        '..KYYKKYYK..',
+        '.KYYLLYYLLK.',
+        '.KLLYYYYYYK.',
+        '.KKKKKKKKKK.',
+        '..KRRWWRRK..',
+        '..KRRWWRRK..',
+        '..KRREERRK..',
+        '...KRRWRK...',
+        '...KRRWRK...',
+        '...KKKKKK...',
+        '............'
+      ]
+    },
+    bilet: {
+      id: 'bilet',
+      label: 'BİLET',
+      themeId: 'sinema',
+      strength: 1,
+      accent: '#FFE600',
+      rows: [
+        '............',
+        '.KKKKKKKKKK.',
+        'KYYYYYYYYYYK',
+        'KYKYYYYYYKYK',
+        '.KKYYRRYYKK.',
+        '.KKYRRRRYKK.',
+        'KYKYYRRYYKYK',
+        'KYYYYYYYYYYK',
+        'KOOOOOOOOOOK',
+        '.KKKKKKKKKK.',
+        '............',
+        '............'
+      ]
+    },
+
+    // KORSAN
+    sandik: {
+      id: 'sandik',
+      label: 'SANDIK',
+      themeId: 'korsan',
+      strength: 2,
+      accent: '#FFE600',
+      rows: [
+        '............',
+        '..KKKKKKKK..',
+        '.KBBBBBBBBK.',
+        'KBBYYYYYYBBK',
+        'KBBBBBBBBBBK',
+        'KKKKKKKKKKKK',
+        'KBBYYKKYYBBK',
+        'KBBYYKKYYBBK',
+        'KBBYYYYYYBBK',
+        'KMMBBBBBBMMK',
+        '.KKKKKKKKKK.',
+        '............'
+      ]
+    },
+    kanca: {
+      id: 'kanca',
+      label: 'KANCA',
+      themeId: 'korsan',
+      strength: 2,
+      accent: '#9CA7C9',
+      rows: [
+        '.....KKKK...',
+        '....KSSSSK..',
+        '...KSWWSSSK.',
+        '...KSK..KSK.',
+        '........KSK.',
+        '.......KSSK.',
+        '......KSSK..',
+        '.....KSSK...',
+        '....KBBBBK..',
+        '...KBBMMBBK.',
+        '...KKKKKKKK.',
+        '............'
+      ]
+    },
+    bayrak: {
+      id: 'bayrak',
+      label: 'BAYRAK',
+      themeId: 'korsan',
+      strength: 1,
+      accent: '#F4F6FF',
+      rows: [
+        '.KK.........',
+        '.KBKKKKKKKK.',
+        '.KBKDDDDDDK.',
+        '.KBKDDWWDDK.',
+        '.KBKDWKKWDK.',
+        '.KBKDWWWWDK.',
+        '.KBKDDWWDDK.',
+        '.KBKDDDDDDK.',
+        '.KBKKKKKKKK.',
+        '.KBK........',
+        '.KBK........',
+        '.KK.........'
+      ]
+    },
+
+    // MÜZİK
+    nota: {
+      id: 'nota',
+      label: 'NOTA',
+      themeId: 'muzik',
+      strength: 2,
+      accent: '#B366FF',
+      rows: [
+        '.....KKKKKK.',
+        '....KVVVVVVK',
+        '....KVVQQVVK',
+        '....KVK..KVK',
+        '....KVK..KVK',
+        '....KVK..KVK',
+        '..KKKVK.KKVK',
+        '.KVVVVK.KVVK',
+        '.KVHVVK.KVVK',
+        '..KKKK...KK.',
+        '............',
+        '............'
+      ]
+    },
+    gitar: {
+      id: 'gitar',
+      label: 'GİTAR',
+      themeId: 'muzik',
+      strength: 2,
+      accent: '#FF9933',
+      rows: [
+        '........KKK.',
+        '.......KBBK.',
+        '......KBBK..',
+        '.....KBBK...',
+        '...KKKBBK...',
+        '..KOOOKK....',
+        '.KOLLOOOK...',
+        '.KOOOKOOOK..',
+        '.KOOOKOOOK..',
+        '..KOOOOOK...',
+        '...KKKKK....',
+        '............'
+      ]
+    },
+    kulaklik: {
+      id: 'kulaklik',
+      label: 'KULAKLIK',
+      themeId: 'muzik',
+      strength: 1,
+      accent: '#00F0FF',
+      rows: [
+        '...KKKKKK...',
+        '..KCCCCCCK..',
+        '.KCKKKKKKCK.',
+        '.KCK....KCK.',
+        'KKCK....KCKK',
+        'KRCK....KCRK',
+        'KRCK....KCRK',
+        'KRRK....KRRK',
+        'KRRK....KRRK',
+        '.KK......KK.',
+        '............',
+        '............'
+      ]
+    },
+
+    // ORMAN
+    agac: {
+      id: 'agac',
+      label: 'AĞAÇ',
+      themeId: 'orman',
+      strength: 2,
+      accent: '#00FF9D',
+      rows: [
+        '....KKKK....',
+        '...KGGGGK...',
+        '..KGGFFGGK..',
+        '.KGGGGGGGGK.',
+        'KGGFFGGFFGGK',
+        'KGGGGGGGGGGK',
+        '.KKFFFFFFKK.',
+        '....KBBK....',
+        '....KBMK....',
+        '....KBBK....',
+        '...KBBBBK...',
+        '...KKKKKK...'
+      ]
+    },
+    mantar: {
+      id: 'mantar',
+      label: 'MANTAR',
+      themeId: 'orman',
+      strength: 2,
+      accent: '#FF3366',
+      rows: [
+        '...KKKKKK...',
+        '..KRRRRRRK..',
+        '.KRWWWRRRRK.',
+        'KRWWWRRRWWRK',
+        'KRRRRRRRWWRK',
+        'KRRRRRRRRRRK',
+        '.KKKKKKKKKK.',
+        '...KWWWWK...',
+        '...KWWSSK...',
+        '...KWWWWK...',
+        '...KKKKKK...',
+        '............'
+      ]
+    },
+    yaprak: {
+      id: 'yaprak',
+      label: 'YAPRAK',
+      themeId: 'orman',
+      strength: 1,
+      accent: '#00FF9D',
+      rows: [
+        '......KKKK..',
+        '....KKGGGGK.',
+        '...KGGHGGGFK',
+        '..KGGGGGGFFK',
+        '.KGGGFFGGFFK',
+        '.KGGFFGGFFK.',
+        '.KGGFFGFFK..',
+        '..KGGFFFK...',
+        '..KKFKKK....',
+        '.KFFK.......',
+        '.KKK........',
+        '............'
+      ]
+    },
+
+    // FUTBOL
+    top: {
+      id: 'top',
+      label: 'TOP',
+      themeId: 'futbol',
+      strength: 2,
+      accent: '#F4F6FF',
+      rows: [
+        '...KKKKKK...',
+        '..KWWKKWWK..',
+        '.KWWKKKKWWK.',
+        'KWWWWKKWWWWK',
+        'KKWWWWWWWWKK',
+        'KWWKKWWKKWWK',
+        'KWWKKWWKKWWK',
+        'KKWWWWWWWWKK',
+        'KWWWWKKWWWWK',
+        '.KSSKKKKSSK.',
+        '..KSSKKSSK..',
+        '...KKKKKK...'
+      ]
+    },
+    kale: {
+      id: 'kale',
+      label: 'KALE',
+      themeId: 'futbol',
+      strength: 2,
+      accent: '#00FF9D',
+      rows: [
+        '............',
+        '.KKKKKKKKKK.',
+        'KWWWWWWWWWWK',
+        'KWKCSCSCSKWK',
+        'KWKSCSCSCKWK',
+        'KWKCSCSCSKWK',
+        'KWKSCSCSCKWK',
+        'KWKCSCSCSKWK',
+        'KWK......KWK',
+        'KGK......KGK',
+        '.KK......KK.',
+        '............'
+      ]
+    },
+    duduk: {
+      id: 'duduk',
+      label: 'DÜDÜK',
+      themeId: 'futbol',
+      strength: 1,
+      accent: '#FFE600',
+      rows: [
+        '............',
+        '.....KKKKK..',
+        '....KSSSSSK.',
+        '.KKKKSSWWSSK',
+        'KYYYYSSSSSSK',
+        'KYYKKSSSSSSK',
+        '.KKKKSSSSSK.',
+        '....KSSSSK..',
+        '.....KKKK...',
+        '............',
+        '............',
+        '............'
+      ]
+    },
+
+    // SİBER
+    cip: {
+      id: 'cip',
+      label: 'ÇİP',
+      themeId: 'siber',
+      strength: 2,
+      accent: '#00F0FF',
+      rows: [
+        '...K.K.K.K..',
+        '..KKKKKKKK..',
+        '.KDDDDDDDDK.',
+        'KKDCCCCCCDK.',
+        '.KDCCKKCCDK.',
+        'KKDCCKKCCDK.',
+        '.KDCCHHCCDK.',
+        'KKDCCCCCCDK.',
+        '.KDDDDDDDDK.',
+        '..KKKKKKKK..',
+        '...K.K.K.K..',
+        '............'
+      ]
+    },
+    ekran: {
+      id: 'ekran',
+      label: 'EKRAN',
+      themeId: 'siber',
+      strength: 2,
+      accent: '#00FF9D',
+      rows: [
+        '.KKKKKKKKKK.',
+        'KDDDDDDDDDDK',
+        'KDKGGGGGGKDK',
+        'KDKGKKKKGKDK',
+        'KDKGKGKGGKDK',
+        'KDKGGGGGGKDK',
+        'KDKGGGGGGKDK',
+        'KDDDDDDDDDDK',
+        '.KKKKKKKKKK.',
+        '....KDDK....',
+        '..KKKKKKKK..',
+        '............'
+      ]
+    },
+    kilit: {
+      id: 'kilit',
+      label: 'KİLİT',
+      themeId: 'siber',
+      strength: 1,
+      accent: '#FFE600',
+      rows: [
+        '...KKKKKK...',
+        '..KSSSSSSK..',
+        '..KSKKKKSK..',
+        '..KSK..KSK..',
+        '.KKKKKKKKKK.',
+        '.KYYYYYYYYK.',
+        '.KYYYKKYYYK.',
+        '.KYYYKKYYYK.',
+        '.KYYYYYYYYK.',
+        '.KOOOOOOOOK.',
+        '.KKKKKKKKKK.',
+        '............'
+      ]
+    },
+
+    // MUTFAK
+    tava: {
+      id: 'tava',
+      label: 'TAVA',
+      themeId: 'mutfak',
+      strength: 2,
+      accent: '#FFE600',
+      rows: [
+        '............',
+        '...KKKKKK...',
+        '..KDDDDDDK..',
+        '.KDDWWWWDDK.',
+        '.KDWWYYWWDK.',
+        '.KDWWYYWWDK.',
+        '.KDDWWWWDDK.',
+        '..KDDDDDDK..',
+        '...KKKKKK...',
+        '.....KBBK...',
+        '.....KBBK...',
+        '......KK....'
+      ]
+    },
+    sef_sapka: {
+      id: 'sef_sapka',
+      label: 'ŞEF ŞAPKA',
+      themeId: 'mutfak',
+      strength: 2,
+      accent: '#F4F6FF',
+      rows: [
+        '..KK.KK.KK..',
+        '.KWWKWWKWWK.',
+        'KWWWWWWWWWWK',
+        'KWHWWWWWWWWK',
+        'KWWWWWWWWWWK',
+        '.KWWSSSSWWK.',
+        '..KWWWWWWK..',
+        '..KWWWWWWK..',
+        '..KRRWWWRK..',
+        '..KKKKKKKK..',
+        '............',
+        '............'
+      ]
+    },
+    bicak: {
+      id: 'bicak',
+      label: 'BIÇAK',
+      themeId: 'mutfak',
+      strength: 1,
+      accent: '#9CA7C9',
+      rows: [
+        '........KK..',
+        '.......KWWK.',
+        '......KWWSSK',
+        '.....KWWSSK.',
+        '....KWWSSK..',
+        '...KWWSSK...',
+        '..KWWSSK....',
+        '..KKSSK.....',
+        '..KBBK......',
+        '.KBBK.......',
+        '.KKK........',
+        '............'
+      ]
+    },
+
+    // DAĞ KAMPI
+    cadir: {
+      id: 'cadir',
+      label: 'ÇADIR',
+      themeId: 'dag_kampi',
+      strength: 2,
+      accent: '#00FF9D',
+      rows: [
+        '.....KK.....',
+        '....KGGK....',
+        '...KGGGGK...',
+        '..KGGFFGGK..',
+        '..KGGKKGGK..',
+        '.KGGKDDKGGK.',
+        '.KGGKDDKGGK.',
+        'KGGGKDDKGGGK',
+        'KGGGKDDKGGGK',
+        'KKKKKKKKKKKK',
+        '.BBBBBBBBBB.',
+        '............'
+      ]
+    },
+    ates: {
+      id: 'ates',
+      label: 'ATEŞ',
+      themeId: 'dag_kampi',
+      strength: 2,
+      accent: '#FF9933',
+      rows: [
+        '.....KK.....',
+        '....KRRK....',
+        '...KRORK....',
+        '..KRROORK...',
+        '..KROYYOK...',
+        '.KROYYYYOK..',
+        '.KROYLRYOK..',
+        '..KOOYYOK...',
+        '.KKBKKKKBKK.',
+        'KBBBBMMBBBBK',
+        '.KKKKKKKKKK.',
+        '............'
+      ]
+    },
+    canta: {
+      id: 'canta',
+      label: 'ÇANTA',
+      themeId: 'dag_kampi',
+      strength: 1,
+      accent: '#00F0FF',
+      rows: [
+        '...KKKKKK...',
+        '..KUKKKKUK..',
+        '..KKKKKKKK..',
+        '.KUUUUUUUUK.',
+        '.KUCCCCCCUK.',
+        '.KUUUUUUUUK.',
+        '.KUKYYYYKUK.',
+        '.KUKYOOYKUK.',
+        '.KUKKKKKKUK.',
+        '.KUUUUUUUUK.',
+        '..KKKKKKKK..',
+        '............'
+      ]
+    },
+
+    // LABORATUVAR
+    tup: {
+      id: 'tup',
+      label: 'TÜP',
+      themeId: 'laboratuvar',
+      strength: 2,
+      accent: '#00FF9D',
+      rows: [
+        '...KKKKKK...',
+        '...KWWWWK...',
+        '....KWWK....',
+        '....KWWK....',
+        '...KWWWWK...',
+        '..KWWGGWWK..',
+        '.KWWGGGGWWK.',
+        '.KWGHHGGGWK.',
+        '.KGGGGGGGGK.',
+        '.KGGFFFFGGK.',
+        '..KKKKKKKK..',
+        '............'
+      ]
+    },
+    mikroskop: {
+      id: 'mikroskop',
+      label: 'MİKROSKOP',
+      themeId: 'laboratuvar',
+      strength: 2,
+      accent: '#00F0FF',
+      rows: [
+        '.....KKK....',
+        '....KWWWK...',
+        '....KWCCK...',
+        '.....KWWK...',
+        '....KWWWWK..',
+        '...KWWKWWK..',
+        '...KWK.KK...',
+        '..KWWK......',
+        '..KWWKKKKK..',
+        '.KDDDDDDDDK.',
+        '.KKKKKKKKKK.',
+        '............'
+      ]
+    },
+    atom: {
+      id: 'atom',
+      label: 'ATOM',
+      themeId: 'laboratuvar',
+      strength: 1,
+      accent: '#B366FF',
+      rows: [
+        '....KKKK....',
+        '..KKCCCCKK..',
+        '.KC.K..K.CK.',
+        '.K..KVVKK.K.',
+        'KC.KVVVVK.CK',
+        'K..KVYYVK..K',
+        'K..KVYYVK..K',
+        'KC.KVVVVK.CK',
+        '.K.KKVVK..K.',
+        '.KC.K..K.CK.',
+        '..KKCCCCKK..',
+        '....KKKK....'
+      ]
+    },
+
+    // HASTANE
+    saglik: {
+      id: 'saglik',
+      label: 'SAĞLIK',
+      themeId: 'hastane',
+      strength: 2,
+      accent: '#FF3366',
+      rows: [
+        '...KKKKKK...',
+        '...KWKKWK...',
+        '.KKKKKKKKKK.',
+        'KWWWWWWWWWWK',
+        'KWWWWRRWWWWK',
+        'KWWWRRRRWWWK',
+        'KWWWRRRRWWWK',
+        'KWWWWRRWWWWK',
+        'KWWWWWWWWWWK',
+        'KSSSSSSSSSSK',
+        '.KKKKKKKKKK.',
+        '............'
+      ]
+    },
+    hap: {
+      id: 'hap',
+      label: 'HAP',
+      themeId: 'hastane',
+      strength: 2,
+      accent: '#FFE600',
+      rows: [
+        '............',
+        '......KKKK..',
+        '.....KRRRRK.',
+        '....KRRHHRRK',
+        '...KRRRRRRK.',
+        '..KYYYYRRK..',
+        '.KYYLLYYK...',
+        '.KYYYYYK....',
+        '.KYYYYK.....',
+        '..KKKK......',
+        '............',
+        '............'
+      ]
+    },
+    siringa: {
+      id: 'siringa',
+      label: 'ŞIRINGA',
+      themeId: 'hastane',
+      strength: 1,
+      accent: '#00F0FF',
+      rows: [
+        '.........KK.',
+        '........KSSK',
+        '......KKSSK.',
+        '.....KWWKK..',
+        '....KWWCCK..',
+        '...KWWCCK...',
+        '..KWWCCK....',
+        '.KKWCKK.....',
+        '.KSSK.......',
+        'KSSK........',
+        '.KK.........',
+        '............'
+      ]
     }
   };
 
@@ -516,14 +1166,24 @@
     '..KKKKKK..'
   ];
 
-  // 6 Secret Meeting Themes
+  // 16 Secret Meeting Themes x 4 unique Turkish words = 64 secret words
   var THEMES = [
-    { id: 'kahve', word: 'KAHVE', accent: '#FF9933', icons: ['fincan', 'cekirdek', 'corek'] },
-    { id: 'roket', word: 'ROKET', accent: '#00F0FF', icons: ['mekik', 'gezegen', 'kask'] },
-    { id: 'pizza', word: 'PİZZA', accent: '#FF3366', icons: ['dilim', 'peynir', 'domates'] },
-    { id: 'kedi', word: 'KEDİ', accent: '#B366FF', icons: ['pati', 'balik', 'yumak'] },
-    { id: 'limon', word: 'LİMON', accent: '#FFE600', icons: ['meyve', 'bardak', 'buz'] },
-    { id: 'plaj', word: 'PLAJ', accent: '#00FF9D', icons: ['gunes', 'palmiye', 'gozluk'] }
+    { id: 'kahve', name: 'KAHVE', words: ['ESPRESSO', 'LATTE', 'TÜRK KAHVESİ', 'TERMOS'], accent: '#FF9933', icons: ['fincan', 'cekirdek', 'corek'] },
+    { id: 'uzay', name: 'UZAY', words: ['ROKET', 'ASTRONOT', 'KARA DELİK', 'UYDU'], accent: '#00F0FF', icons: ['mekik', 'gezegen', 'kask'] },
+    { id: 'pizza', name: 'PİZZA', words: ['MARGARİTA', 'TAŞ FIRIN', 'PEPPERONİ', 'KURYE'], accent: '#FF3366', icons: ['dilim', 'peynir', 'domates'] },
+    { id: 'kedi', name: 'KEDİ', words: ['TEKİR', 'MAMA KABI', 'TIRMALAMA', 'MİRLAMA'], accent: '#B366FF', icons: ['pati', 'balik', 'yumak'] },
+    { id: 'limon', name: 'LİMON', words: ['LİMONATA', 'EKŞİ SOS', 'NARENCİYE', 'C VİTAMİNİ'], accent: '#FFE600', icons: ['meyve', 'bardak', 'buz'] },
+    { id: 'plaj', name: 'PLAJ', words: ['ŞEZLONG', 'DALGA', 'KUM KALESİ', 'GÜNEŞ KREMİ'], accent: '#00FF9D', icons: ['gunes', 'palmiye', 'gozluk'] },
+    { id: 'sinema', name: 'SİNEMA', words: ['PATLAMIŞ MISIR', 'YÖNETMEN', 'BEYAZ PERDE', 'FRAGMAN'], accent: '#FF3366', icons: ['klaket', 'misir', 'bilet'] },
+    { id: 'korsan', name: 'KORSAN', words: ['HAZİNE', 'KAPTAN', 'KORSAN GEMİSİ', 'GÖZ BANDI'], accent: '#FF9933', icons: ['sandik', 'kanca', 'bayrak'] },
+    { id: 'muzik', name: 'MÜZİK', words: ['ELEKTRO GİTAR', 'KONSER', 'MELODİ', 'RİTİM'], accent: '#B366FF', icons: ['nota', 'gitar', 'kulaklik'] },
+    { id: 'orman', name: 'ORMAN', words: ['AĞAÇ EV', 'PATİKA', 'ŞELALE', 'VAHŞİ DOĞA'], accent: '#00FF9D', icons: ['agac', 'mantar', 'yaprak'] },
+    { id: 'futbol', name: 'FUTBOL', words: ['PENALTI', 'STADYUM', 'OFSAYT', 'ŞAMPİYON'], accent: '#00FF9D', icons: ['top', 'kale', 'duduk'] },
+    { id: 'siber', name: 'SİBER', words: ['YAPAY ZEKA', 'HACKER', 'ŞİFRELEME', 'ROBOT'], accent: '#00F0FF', icons: ['cip', 'ekran', 'kilit'] },
+    { id: 'mutfak', name: 'MUTFAK', words: ['BAŞ AŞÇI', 'BAHARAT', 'ÇORBA', 'TARİF'], accent: '#FF9933', icons: ['tava', 'sef_sapka', 'bicak'] },
+    { id: 'dag_kampi', name: 'DAĞ KAMPI', words: ['KAMP ATEŞİ', 'ZİRVE', 'UYKU TULUMU', 'MATARA'], accent: '#FF9933', icons: ['cadir', 'ates', 'canta'] },
+    { id: 'laboratuvar', name: 'LABORATUVAR', words: ['DENEY TÜPÜ', 'FORMÜL', 'KİMYAGER', 'MOLEKÜL'], accent: '#00FF9D', icons: ['tup', 'mikroskop', 'atom'] },
+    { id: 'hastane', name: 'HASTANE', words: ['ACİL SERVİS', 'CERRAH', 'REÇETE', 'AMBULANS'], accent: '#FF3366', icons: ['saglik', 'hap', 'siringa'] }
   ];
 
   function getThemeById(tid) {
@@ -653,9 +1313,11 @@
     // Host-only confidential state (NEVER broadcast until reveal!)
     var hostSecret = {
       usedThemeIds: [],
+      usedWords: [],
       lastMoleId: null,
       moleId: null,
       theme: null,
+      secretWord: null,
       relatedIds: [],
       distractorIds: [],
       clues: {}, // playerId -> iconId (live during clue phase on Host)
@@ -734,7 +1396,9 @@
     function hostStartRound(roundNum) {
       if (!isHost) return;
 
+      var roundIndex = roundNum - 1;
       state.round = roundNum;
+      if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundIndex + 1, TOTAL_ROUNDS);
       state.phase = 'clue';
       state.phaseDuration = CLUE_DURATION;
       state.phaseTimer = CLUE_DURATION;
@@ -754,7 +1418,7 @@
       hostSecret.botVoteTimers = {};
       hostSecret.fastAdvanceArmed = false;
 
-      // Pick a theme not used yet
+      // Pick a theme not used yet across rounds of this match
       var availThemes = [];
       for (var t = 0; t < THEMES.length; t++) {
         if (hostSecret.usedThemeIds.indexOf(THEMES[t].id) < 0) {
@@ -765,6 +1429,18 @@
       var chosenTheme = availThemes[Math.floor(rng() * availThemes.length)];
       hostSecret.usedThemeIds.push(chosenTheme.id);
       hostSecret.theme = chosenTheme;
+
+      // Pick a fresh secret word from the chosen theme's word pool
+      var availWords = [];
+      for (var w = 0; w < chosenTheme.words.length; w++) {
+        if (hostSecret.usedWords.indexOf(chosenTheme.words[w]) < 0) {
+          availWords.push(chosenTheme.words[w]);
+        }
+      }
+      if (!availWords.length) availWords = chosenTheme.words.slice();
+      var chosenWord = availWords[Math.floor(rng() * availWords.length)];
+      hostSecret.usedWords.push(chosenWord);
+      hostSecret.secretWord = chosenWord;
 
       // Pick Mole randomly (prefer different player from previous round)
       var moleCandidates = [];
@@ -839,7 +1515,7 @@
         var privatePayload = {
           round: roundNum,
           isMole: plIsMole,
-          secretWord: plIsMole ? '??? (KÖSTEBEK)' : chosenTheme.word,
+          secretWord: plIsMole ? '??? (KÖSTEBEK)' : hostSecret.secretWord,
           themeId: plIsMole ? null : chosenTheme.id,
           iconOptions: publicIconOptions
         };
@@ -1223,7 +1899,7 @@
       state.lastTickSec = -1;
       state.reveal = {
         moleId: moleId,
-        secretWord: hostSecret.theme ? hostSecret.theme.word : '',
+        secretWord: hostSecret.secretWord || '',
         themeId: hostSecret.theme ? hostSecret.theme.id : null,
         relatedIds: hostSecret.relatedIds.slice(),
         moleCaught: moleCaught,
@@ -1441,6 +2117,9 @@
         state.reveal = null;
         state.clues = {};
         state.lastTickSec = -1;
+        if (typeof api.setTurnInfo === 'function') api.setTurnInfo(state.round, TOTAL_ROUNDS);
+      } else if (prevPhase === 'waiting' && state.phase !== 'waiting') {
+        if (typeof api.setTurnInfo === 'function') api.setTurnInfo(state.round, TOTAL_ROUNDS);
       }
 
       if (state.phase !== prevPhase) {
@@ -1624,7 +2303,9 @@
 
         var verdictText = caught ? 'KÖSTEBEK YAKALANDI!' : 'KÖSTEBEK KAÇTI!';
         drawText(ctx, verdictText, SECRET_X + 190, SECRET_Y + 21, 14, revBorder, 'center', '#0B0C18');
-        drawText(ctx, 'GİZLİ KELİME: ' + state.reveal.secretWord, SECRET_X + 190, SECRET_Y + 45, 13, '#FFE600', 'center', '#0B0C18');
+        var revWordLine = 'GİZLİ KELİME: ' + state.reveal.secretWord;
+        var revWordSize = revWordLine.length > 24 ? 11 : 12.5;
+        drawText(ctx, revWordLine, SECRET_X + 190, SECRET_Y + 45, revWordSize, '#FFE600', 'center', '#0B0C18');
         return;
       }
 
@@ -1648,7 +2329,9 @@
       }
 
       // Top micro-label (17px from top edge)
-      drawText(ctx, 'GİZLİ EKRAN • SADECE SEN', SECRET_X + 54, SECRET_Y + 18, 9.5, '#FFE600', 'left', '#0B0C18');
+      var secretTheme = (!isMole && localSecret && localSecret.themeId) ? getThemeById(localSecret.themeId) : null;
+      var topSecretLabel = secretTheme ? ('GİZLİ • ' + secretTheme.name) : 'GİZLİ EKRAN • SADECE SEN';
+      drawText(ctx, topSecretLabel, SECRET_X + 54, SECRET_Y + 18, 9.5, '#FFE600', 'left', '#0B0C18');
 
       // Main secret word / role (20px from bottom edge)
       if (!hasSecret) {
@@ -1656,9 +2339,9 @@
       } else if (isMole) {
         drawText(ctx, localSecret.secretWord, SECRET_X + 54, SECRET_Y + 42, 15, '#FF3366', 'left', '#0B0C18');
       } else {
-        var theme = localSecret.themeId ? getThemeById(localSecret.themeId) : null;
-        var wordColor = theme ? theme.accent : '#00FF9D';
-        drawText(ctx, localSecret.secretWord, SECRET_X + 54, SECRET_Y + 42, 18, wordColor, 'left', '#0B0C18');
+        var wordColor = secretTheme ? secretTheme.accent : '#00FF9D';
+        var wordFontSize = localSecret.secretWord.length > 11 ? 14 : (localSecret.secretWord.length > 8 ? 16 : 18);
+        drawText(ctx, localSecret.secretWord, SECRET_X + 54, SECRET_Y + 42, wordFontSize, wordColor, 'left', '#0B0C18');
       }
 
       // Right role badge pill
@@ -1945,7 +2628,7 @@
       var footH = 34;
       drawBox(ctx, ARENA_X + 8, footY, ARENA_W - 16, footH, '#121426', '#2D345C', null);
       if (isReveal) {
-        var nextMsg = state.round < TOTAL_ROUNDS ? '2. TUR HAZIRLANIYOR...' : 'FİNAL SONUÇLARI HAZIRLANIYOR...';
+        var nextMsg = state.round < TOTAL_ROUNDS ? ((state.round + 1) + '. TUR HAZIRLANIYOR...') : 'FİNAL SONUÇLARI HAZIRLANIYOR...';
         drawText(ctx, nextMsg, ARENA_X + ARENA_W / 2, footY + 17, 10.5, '#FFE600', 'center', '#0B0C18');
       } else {
         var votedCount = countKeys(state.votedIds);
@@ -2093,6 +2776,8 @@
       genre: GAME_GENRE,
       category: GAME_CATEGORY,
       duration: GAME_DURATION,
+      turnBased: true,
+      totalRounds: 4,
       accent: GAME_ACCENT,
       ruleText: GAME_RULE,
       create: createGame

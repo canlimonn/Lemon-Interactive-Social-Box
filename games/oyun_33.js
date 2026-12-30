@@ -17,11 +17,12 @@
   var LOGICAL_W = 360;
   var LOGICAL_H = 640;
 
-  // Match & phase timing (3 rounds x 16s = 48s inside 50s match)
-  var TOTAL_ROUNDS = 3;
-  var FLARE_DURATION = 6.0;
-  var DIVE_DURATION = 7.0;
-  var REVEAL_DURATION = 3.0;
+  // Match & phase timing (4 turn-based rounds with fast-advance when all players lock in)
+  var TOTAL_ROUNDS = 4;
+  var FLARE_DURATION = 14.0;
+  var DIVE_DURATION = 14.0;
+  var REVEAL_DURATION = 3.6;
+  var FAST_ADVANCE_BUFFER = 0.7;
   var MATCH_END_DURATION = 1.2;
 
   // Scoring rules
@@ -380,6 +381,8 @@
     genre: GAME_GENRE,
     category: GAME_CATEGORY,
     duration: GAME_DURATION,
+    turnBased: true,
+    totalRounds: 4,
     accent: GAME_ACCENT,
     ruleText: GAME_RULE,
 
@@ -675,6 +678,7 @@
       // Host: Start a new sonar round
       function hostStartRound(newRound) {
         roundNum = newRound;
+        if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundNum, TOTAL_ROUNDS);
         phase = 'flare';
         phaseTimer = FLARE_DURATION;
         phaseMaxTime = FLARE_DURATION;
@@ -771,8 +775,8 @@
           }
         }
 
-        if (allPlayersFlareLocked() && phaseTimer > 0.65) {
-          phaseTimer = 0.65;
+        if (allPlayersFlareLocked() && phaseTimer > FAST_ADVANCE_BUFFER) {
+          phaseTimer = FAST_ADVANCE_BUFFER;
         }
 
         api.broadcastPublic({
@@ -840,8 +844,8 @@
           else api.sfx.tap();
         }
 
-        if (allPlayersDiveLocked() && phaseTimer > 0.65) {
-          phaseTimer = 0.65;
+        if (allPlayersDiveLocked() && phaseTimer > FAST_ADVANCE_BUFFER) {
+          phaseTimer = FAST_ADVANCE_BUFFER;
         }
 
         // Broadcast ONLY who is ready/locked, NEVER reveal dive cell coordinates before Phase 3!
@@ -1834,6 +1838,7 @@
 
           if (payload.type === 'ROUND_START') {
             roundNum = payload.round || 1;
+            if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundNum, TOTAL_ROUNDS);
             phase = 'flare';
             phaseTimer = typeof payload.phaseTimer === 'number' ? payload.phaseTimer : FLARE_DURATION;
             phaseMaxTime = FLARE_DURATION;

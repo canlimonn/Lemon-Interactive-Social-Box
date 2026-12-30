@@ -107,9 +107,9 @@
   };
 
   var BOT_DIFF_CONFIG = {
-    easy: { minMs: 750, maxMs: 1200, errRate: 0.22 },
-    normal: { minMs: 420, maxMs: 760, errRate: 0.11 },
-    hard: { minMs: 240, maxMs: 480, errRate: 0.04 }
+    easy: { minMs: 520, maxMs: 920, errRate: 0.28 },
+    normal: { minMs: 310, maxMs: 560, errRate: 0.16 },
+    hard: { minMs: 190, maxMs: 360, errRate: 0.08 }
   };
 
   var KEY_TO_PAD = {
@@ -224,6 +224,7 @@
         hitBy: {},
         botPlans: {},
         localCleared: false,
+        baitTimer: 0,
         // Visual flash states
         pressAnim: 0,
         feedbackText: '',
@@ -296,55 +297,54 @@
 
     function getPhaseParams(timeLeft) {
       var used = clamp(duration - timeLeft, 0, duration);
-      var ratio = used / duration;
-      if (timeLeft <= 10) {
-        // Final 10 seconds: FINAL TURU HIZI
+      if (timeLeft <= 14) {
+        // Final 14 seconds: FINAL TURU HIZI
         return {
           phase: 3,
           label: 'F\u0130NAL TURU HIZI!',
           color: '#FF3366',
-          minActive: 2,
-          maxActive: 3,
-          spawnMin: 0.44,
-          spawnMax: 0.66,
-          goldLife: 1.35,
-          neonLife: 0.92,
-          bombLife: 1.48,
-          bombChance: 0.31,
-          neonChance: 0.22
+          minActive: 3,
+          maxActive: 5,
+          spawnMin: 0.18,
+          spawnMax: 0.32,
+          goldLife: 0.74,
+          neonLife: 0.58,
+          bombLife: 1.05,
+          bombChance: 0.48,
+          neonChance: 0.24
         };
       }
-      if (used >= 15) {
-        // Mid phase (15s..30s)
+      if (used >= 12) {
+        // Mid phase (12s..26s)
         return {
           phase: 2,
           label: 'HIZLI TEMPO',
           color: '#00F0FF',
-          minActive: 1,
-          maxActive: 3,
-          spawnMin: 0.72,
-          spawnMax: 0.98,
-          goldLife: 1.85,
-          neonLife: 1.15,
-          bombLife: 1.85,
-          bombChance: 0.23,
-          neonChance: 0.18
+          minActive: 2,
+          maxActive: 4,
+          spawnMin: 0.28,
+          spawnMax: 0.46,
+          goldLife: 0.94,
+          neonLife: 0.72,
+          bombLife: 1.25,
+          bombChance: 0.42,
+          neonChance: 0.20
         };
       }
-      // Warmup (0..15s)
+      // Warmup (0..12s)
       return {
         phase: 1,
         label: 'ISINMA TURU',
         color: '#00FF9D',
-        minActive: 1,
-        maxActive: ratio > 0.2 ? 2 : 1,
-        spawnMin: 1.02,
-        spawnMax: 1.34,
-        goldLife: 2.4,
-        neonLife: 1.45,
-        bombLife: 2.2,
-        bombChance: 0.15,
-        neonChance: 0.14
+        minActive: 2,
+        maxActive: 3,
+        spawnMin: 0.44,
+        spawnMax: 0.66,
+        goldLife: 1.25,
+        neonLife: 0.90,
+        bombLife: 1.45,
+        bombChance: 0.34,
+        neonChance: 0.16
       };
     }
 
@@ -390,7 +390,7 @@
     function spawnSignal(timeLeft, forcedType) {
       var free = [];
       for (var i = 0; i < PAD_COUNT; i++) {
-        if (pads[i].type === null) free.push(i);
+        if (pads[i].type === null && pads[i].baitTimer <= 0) free.push(i);
       }
       if (free.length === 0) return false;
 
@@ -414,7 +414,7 @@
       if (type === 'bomb') {
         var lemonActive = 0;
         for (var j = 0; j < PAD_COUNT; j++) {
-          if (pads[j].type === 'gold' || pads[j].type === 'neon') lemonActive++;
+          if ((pads[j].type === 'gold' || pads[j].type === 'neon') && !pads[j].localCleared) lemonActive++;
         }
         if (lemonActive === 0 && countActivePads() >= 1) {
           type = 'gold';
@@ -432,6 +432,7 @@
       pad.hitBy = {};
       pad.botPlans = {};
       pad.localCleared = false;
+      pad.baitTimer = 0;
       pad.pressAnim = 0.25;
       pad.feedbackText = '';
       pad.feedbackTimer = 0;
@@ -439,6 +440,32 @@
 
       planBotActions(pad);
       return true;
+    }
+
+    function spawnBaitBomb(pad, timeLeft) {
+      var params = getPhaseParams(timeLeft);
+      pad.type = 'bomb';
+      pad.spawnedAt = elapsed;
+      pad.lifeLeft = params.bombLife;
+      pad.maxLife = params.bombLife;
+      pad.hitBy = {};
+      pad.botPlans = {};
+      pad.localCleared = false;
+      pad.baitTimer = 0;
+      pad.pressAnim = 0.3;
+      pad.feedbackText = '';
+      pad.feedbackTimer = 0;
+      pad.glows = [];
+
+      planBotActions(pad);
+      return true;
+    }
+
+    function maybeScheduleBaitBomb(pad, timeLeft) {
+      var params = getPhaseParams(timeLeft);
+      if (params.phase >= 2 && pad.baitTimer <= 0 && rng() < 0.35) {
+        pad.baitTimer = 0.08;
+      }
     }
 
     function pushPadGlow(pad, color, playerId, isBombHit) {
@@ -500,10 +527,29 @@
       // Tapping an empty pad or a pad already cleared by the local player
       if (!pad.type || (pad.localCleared && isLocalAction)) {
         if (isLocalAction) {
-          pad.pressAnim = 0.22;
+          st.streak = 0;
+          st.lastDelta = -4;
+          st.scoreFlash = 0.42;
+          if (typeof api.addScore === 'function') {
+            api.addScore(playerId, -4);
+          }
+          pad.pressAnim = 0.30;
+          pad.feedbackText = '-4 BO\u015e!';
+          pad.feedbackColor = '#FF3366';
+          pad.feedbackTimer = 0.28;
           missFlashPad = padIndex;
-          missFlashTimer = 0.16;
-          if (api.sfx && api.sfx.tap) api.sfx.tap();
+          missFlashTimer = 0.24;
+          redFlash = Math.max(redFlash, 0.22);
+          if (api.popup) api.popup(pad.cx, pad.cy, '-4 BO\u015e!', '#FF3366');
+          if (api.sfx && api.sfx.bad) api.sfx.bad();
+          if (api.shake) api.shake(3);
+        } else if (isHost && !isBotAction) {
+          st.streak = 0;
+          st.lastDelta = -4;
+          st.scoreFlash = 0.42;
+          if (typeof api.addScore === 'function') {
+            api.addScore(playerId, -4);
+          }
         }
         return;
       }
@@ -580,6 +626,7 @@
           pad.feedbackText = '+' + delta + ' ' + reactMs + 'ms';
           pad.feedbackColor = isNeon ? '#00F0FF' : '#FFE600';
           pad.feedbackTimer = 0.36;
+          maybeScheduleBaitBomb(pad, currentTimeLeft);
           if (isNeon) {
             cyanFlash = 0.24;
             hintText = 'S\u00dcPER!';
@@ -687,6 +734,15 @@
           if (pad.glows[g].life <= 0) pad.glows.splice(g, 1);
         }
 
+        // Bait-Bomb Trap delayed flash after 0.08s
+        if (pad.baitTimer > 0) {
+          pad.baitTimer -= dt;
+          if (pad.baitTimer <= 0) {
+            spawnBaitBomb(pad, currentTimeLeft);
+            continue;
+          }
+        }
+
         if (!pad.type) continue;
 
         // Tick bots on Host (single-player is always Host)
@@ -705,28 +761,33 @@
 
         pad.lifeLeft -= dt;
         if (pad.lifeLeft <= 0) {
+          var wasLemon = pad.type === 'gold' || pad.type === 'neon';
+          var wasUntappedByLocal = !pad.hitBy[localId] && !pad.localCleared;
           // If local player missed a good lemon (didn't tap it), break local combo gently
-          if (pad.type !== 'bomb' && !pad.hitBy[localId] && !pad.localCleared) {
+          if (wasLemon && wasUntappedByLocal) {
             var localStat = ensureStat(localId, '#FFE600');
             if (localStat.streak > 0) {
               localStat.streak = 0;
             }
           }
           clearPadVisual(pad);
+          if (wasLemon && wasUntappedByLocal) {
+            maybeScheduleBaitBomb(pad, currentTimeLeft);
+          }
         }
       }
 
       // Spawner logic scaled by remaining time
-      var params = getPhaseParams(timeLeft);
+      var params = getPhaseParams(currentTimeLeft);
       var activeCount = countActivePads();
       spawnTimer -= dt;
 
       if (activeCount < params.minActive) {
-        spawnSignal(timeLeft);
+        spawnSignal(currentTimeLeft);
         spawnTimer = params.spawnMin + rng() * (params.spawnMax - params.spawnMin) * 0.65;
       } else if (spawnTimer <= 0) {
         if (activeCount < params.maxActive) {
-          spawnSignal(timeLeft);
+          spawnSignal(currentTimeLeft);
         }
         spawnTimer = params.spawnMin + rng() * (params.spawnMax - params.spawnMin);
       }
@@ -903,11 +964,6 @@
       var border = '#39427A';
       var shadow = '#0D0E1B';
 
-      if (missFlashPad === pad.index && missFlashTimer > 0) {
-        fill = '#2C2342';
-        border = '#6B5CA5';
-      }
-
       if (pad.type && !pad.localCleared) {
         var lifeRatio = clamp(pad.lifeLeft / pad.maxLife, 0, 1);
         var blinkFast = lifeRatio < 0.3 && Math.floor(animTime * 18) % 2 === 0;
@@ -921,6 +977,9 @@
           fill = blinkFast ? '#591125' : '#3B1020';
           border = blinkFast ? '#FF809F' : '#FF3366';
         }
+      } else if (missFlashPad === pad.index && missFlashTimer > 0) {
+        fill = '#4A1226';
+        border = '#FF3366';
       } else if (pad.feedbackTimer > 0) {
         fill = '#1D2742';
         border = pad.feedbackColor;

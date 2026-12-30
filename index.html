@@ -683,26 +683,60 @@
 
     .avatar-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-auto-flow: column;
+      grid-template-rows: repeat(2, 44px);
+      grid-auto-columns: calc((100% - 18px) / 4);
       gap: 6px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      touch-action: pan-x;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+
+    .avatar-grid::-webkit-scrollbar {
+      display: none;
+    }
+
+    .avatar-nav-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mini-arrow-btn {
+      min-width: 24px;
+      min-height: 24px;
+      padding: 0 5px;
+      font-size: 10px;
+      font-weight: 900;
+      background: var(--bg-deep);
+      border: 2px solid var(--border-hi);
+      color: var(--cyan);
+    }
+
+    .mini-arrow-btn:active {
+      transform: translateY(1px);
     }
 
     .avatar-item {
-      height: 50px;
+      height: 44px;
+      scroll-snap-align: start;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 1px;
-      padding: 3px;
+      padding: 2px;
       background: var(--bg-deep);
       border: 2px solid var(--border);
       box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.45);
     }
 
     .avatar-item canvas {
-      width: 30px;
-      height: 30px;
+      width: 26px;
+      height: 26px;
     }
 
     .avatar-item span {
@@ -842,10 +876,11 @@
     .seat-badge.hard { background: var(--pink); color: #FFF; }
     .seat-badge.bos { background: #343A64; color: #A6B0E0; }
 
-    /* Game Selector: category filter tabs + 4-col pure visual bespoke 32-bit pixel art cover wall */
+    /* Game Selector: Elite 1 Hero Showcase + Horizontal Scrolling Filmstrip Carousel */
     .lobby-games-section {
       flex: 1 1 auto;
       min-height: 0;
+      gap: 5px;
     }
 
     .lobby-cat-tabs {
@@ -856,8 +891,8 @@
     }
 
     .lobby-cat-tab {
-      min-height: 26px;
-      padding: 3px 2px;
+      min-height: 24px;
+      padding: 2px 2px;
       font-size: 8.5px;
       font-weight: 900;
       text-align: center;
@@ -876,14 +911,68 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
     }
 
+    .lobby-hero-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 112px;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-deep);
+      border: 3px solid var(--yellow);
+      box-shadow:
+        0 0 0 2px var(--shadow),
+        0 0 18px rgba(255, 230, 0, 0.18);
+      overflow: hidden;
+    }
+
+    .hero-canvas-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 76px;
+      width: 100%;
+      overflow: hidden;
+      background: #090B1A;
+    }
+
+    #lobbyHeroCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .hero-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 3;
+      width: 28px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 900;
+      background: rgba(11, 12, 24, 0.82);
+      border: 2px solid var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 2px 0 var(--shadow);
+    }
+
+    .hero-nav-btn.prev { left: 5px; }
+    .hero-nav-btn.next { right: 5px; }
+    .hero-nav-btn:active { transform: translateY(-50%) scale(0.94); }
+
     .selected-game-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
       padding: 4px 7px;
-      background: var(--bg-deep);
-      border: 2px solid var(--border);
+      background: rgba(11, 12, 24, 0.94);
+      border-top: 2px solid var(--border);
       min-height: 32px;
       flex-shrink: 0;
     }
@@ -892,8 +981,8 @@
       min-width: 0;
       flex: 1;
       display: flex;
-      align-items: center;
-      gap: 6px;
+      flex-direction: column;
+      gap: 1px;
     }
 
     .selected-game-title {
@@ -903,20 +992,23 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      line-height: 1.15;
     }
 
     .selected-game-meta {
-      font-size: 9px;
+      font-size: 8.5px;
       font-weight: 800;
       color: var(--cyan);
       white-space: nowrap;
-      flex-shrink: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.1;
     }
 
     .lobby-guide-btn {
-      min-height: 28px;
-      padding: 3px 8px;
-      font-size: 10px;
+      min-height: 26px;
+      padding: 2px 8px;
+      font-size: 9.5px;
       font-weight: 900;
       background: #231942;
       border: 2px solid var(--purple);
@@ -929,19 +1021,23 @@
     }
 
     .game-selector-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 5px;
-      max-height: 100%;
-      overflow-y: auto;
-      touch-action: pan-y;
-      align-content: start;
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 6px;
+      height: 54px;
+      padding: 3px 2px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      touch-action: pan-x;
+      scroll-snap-type: x mandatory;
+      flex-shrink: 0;
       scrollbar-width: thin;
       scrollbar-color: var(--cyan) var(--bg-deep);
     }
 
     .game-selector-grid::-webkit-scrollbar {
-      width: 5px;
+      height: 4px;
     }
 
     .game-selector-grid::-webkit-scrollbar-track {
@@ -955,16 +1051,20 @@
 
     .game-card {
       position: relative;
-      min-height: 44px;
-      height: 46px;
+      flex: 0 0 74px;
+      width: 74px;
+      height: 44px;
       padding: 0;
+      scroll-snap-align: center;
       display: flex;
       align-items: stretch;
       justify-content: stretch;
       background: var(--bg-deep);
       border: 2px solid var(--border);
       overflow: hidden;
+      opacity: 0.72;
       box-shadow: 0 2px 0 var(--shadow);
+      transition: transform 0.1s ease, opacity 0.1s ease;
     }
 
     .game-cover-canvas {
@@ -976,11 +1076,12 @@
     }
 
     .game-card.selected {
+      opacity: 1;
       border-color: var(--yellow);
       box-shadow:
         0 0 0 2px rgba(255, 230, 0, 0.35),
         inset 0 0 0 2px rgba(255, 230, 0, 0.55);
-      transform: translateY(-1px);
+      transform: translateY(-2px);
     }
 
     .game-card.selected::after {
@@ -996,8 +1097,8 @@
     }
 
     .game-card-empty {
-      grid-column: span 4;
-      padding: 12px;
+      width: 100%;
+      padding: 10px;
       text-align: center;
       font-size: 11px;
       color: var(--muted);
@@ -1095,15 +1196,23 @@
     }
 
     .hud-timer {
-      min-width: 44px;
+      min-width: 52px;
       padding: 3px 6px;
       text-align: center;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 900;
+      white-space: nowrap;
       background: var(--bg-deep);
       border: 2px solid var(--yellow);
       color: var(--yellow);
       flex-shrink: 0;
+    }
+
+    .hud-timer.turn-mode {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      font-size: 10.5px;
+      letter-spacing: 0.3px;
     }
 
     .hud-timer.urgent {
@@ -1222,6 +1331,147 @@
       width: 100%;
       height: 100%;
       touch-action: none;
+    }
+
+    /* Pre-Game Guide & Ready Check Overlay */
+    .briefing-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 12;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px;
+      background: rgba(9, 10, 22, 0.96);
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+
+    .briefing-overlay.active {
+      display: flex;
+    }
+
+    .briefing-card {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 8px;
+      background: var(--panel);
+      border: 3px solid var(--cyan);
+      box-shadow: 0 4px 0 var(--shadow);
+    }
+
+    .briefing-hero {
+      width: 100%;
+      height: 112px;
+      border: 2px solid var(--yellow);
+      background: #090B1A;
+      overflow: hidden;
+    }
+
+    #briefingCoverCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      image-rendering: pixelated;
+    }
+
+    .briefing-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .briefing-title {
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--yellow);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .briefing-meta {
+      font-size: 9px;
+      font-weight: 900;
+      padding: 2px 6px;
+      background: #142238;
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .briefing-guides {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 10.5px;
+      line-height: 1.32;
+    }
+
+    .briefing-players {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .briefing-p {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 6px;
+      background: var(--bg-deep);
+      border: 2px solid var(--border);
+    }
+
+    .briefing-p.ready {
+      border-color: var(--green);
+      background: #0F2920;
+    }
+
+    .briefing-p canvas {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .briefing-p-meta {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .briefing-p-name {
+      font-size: 10px;
+      font-weight: 900;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .briefing-p-state {
+      font-size: 8.5px;
+      font-weight: 900;
+      color: var(--orange);
+    }
+
+    .briefing-p.ready .briefing-p-state {
+      color: var(--green);
+    }
+
+    .briefing-ready-btn {
+      width: 100%;
+      min-height: 52px;
+      font-size: 14px;
+      letter-spacing: 0.8px;
+      flex-shrink: 0;
     }
 
     /* ============ 5. RESULT SCREEN ============ */
@@ -1691,11 +1941,11 @@
 
       <div style="width:100%">
         <div class="menu-footer">
-          <button id="btnInfoMenu" class="px-btn px-btn-sm px-btn-green" type="button">📖 Oynanış Rehberi (40 Oyun)</button>
+          <button id="btnInfoMenu" class="px-btn px-btn-sm px-btn-green" type="button">📖 Oynanış Rehberi (50 Oyun)</button>
           <button id="btnAudioMenu" class="px-btn px-btn-sm" type="button" aria-label="Ses Aç/Kapat">SES: AÇIK</button>
           <button id="btnReplayIntro" class="px-btn px-btn-sm px-btn-purple" type="button" aria-label="Sinematik Açılışı İzle">🎬 İNTRO</button>
         </div>
-        <div class="menu-version">PAKET 05 • 40 OYUN AKTİF • 2-4 OYUNCU</div>
+        <div class="menu-version">PAKET 06 • 50 OYUN AKTİF • 16 KARAKTER • 2-4 OYUNCU</div>
       </div>
     </section>
 
@@ -1745,7 +1995,11 @@
       <!-- Karakter Seçimi + İsim -->
       <div class="px-panel lobby-section">
         <div class="section-head">
-          <span class="section-label">KARAKTERİN</span>
+          <div class="avatar-nav-group">
+            <span class="section-label">KARAKTERİN (16)</span>
+            <button id="btnAvPrev" class="mini-arrow-btn" type="button" aria-label="Önceki Karakterler">◀</button>
+            <button id="btnAvNext" class="mini-arrow-btn" type="button" aria-label="Sonraki Karakterler">▶</button>
+          </div>
           <div class="name-row">
             <input id="playerNameInput" type="text" maxlength="10" placeholder="Adın" autocomplete="off" spellcheck="false" aria-label="Oyuncu Adı">
           </div>
@@ -1762,21 +2016,28 @@
         <div id="seatList" class="seat-list"></div>
       </div>
 
-      <!-- Oyun Seçici -->
+      <!-- Oyun Seçici: 1 Ana Resim + Altında Kayan Şerit -->
       <div class="px-panel lobby-section lobby-games-section">
         <div class="section-head">
           <span class="section-label">MİNİ OYUN SEÇ</span>
-          <span id="lobbyGameHint" style="font-size:10px;color:var(--muted);font-weight:800;">40 OYUN HAZIR</span>
+          <span id="lobbyGameHint" style="font-size:10px;color:var(--muted);font-weight:800;">50 OYUN HAZIR</span>
         </div>
         <div id="lobbyCategoryTabs" class="lobby-cat-tabs" role="tablist" aria-label="Oyun Kategorileri"></div>
-        <div id="selectedGameBar" class="selected-game-bar">
-          <div class="selected-game-info">
-            <span id="selectedGameTitle" class="selected-game-title">#01 Limon Sinyali</span>
-            <span id="selectedGameMeta" class="selected-game-meta">Refleks • 40sn</span>
+        <div id="lobbyHeroStage" class="lobby-hero-stage">
+          <div class="hero-canvas-wrap">
+            <canvas id="lobbyHeroCanvas" width="320" height="144"></canvas>
+            <button id="btnHeroPrev" class="hero-nav-btn prev" type="button" aria-label="Önceki Oyun">◀</button>
+            <button id="btnHeroNext" class="hero-nav-btn next" type="button" aria-label="Sonraki Oyun">▶</button>
           </div>
-          <button id="btnLobbyGuide" class="lobby-guide-btn" type="button">📖 REHBER</button>
+          <div id="selectedGameBar" class="selected-game-bar">
+            <div class="selected-game-info">
+              <span id="selectedGameTitle" class="selected-game-title">#01 Limon Sinyali</span>
+              <span id="selectedGameMeta" class="selected-game-meta">Refleks • 40sn</span>
+            </div>
+            <button id="btnLobbyGuide" class="lobby-guide-btn" type="button">📖 REHBER</button>
+          </div>
         </div>
-        <div id="gameSelectorGrid" class="game-selector-grid"></div>
+        <div id="gameSelectorGrid" class="game-selector-grid" aria-label="Oyun Şeridi"></div>
       </div>
 
       <!-- Başlatma Butonları -->
@@ -1784,7 +2045,7 @@
         <button id="btnStartSelected" class="px-btn px-btn-yellow lobby-start-btn" type="button">SEÇİLİ OYUNU BAŞLAT</button>
         <div class="lobby-footer-row">
           <button id="btnMixedTournament" class="px-btn px-btn-cyan lobby-start-btn" type="button">🎲 KARIŞIK TURNUVA</button>
-          <button id="btnStartTournament" class="px-btn px-btn-purple lobby-start-btn" type="button">40 OYUN TURNUVA</button>
+          <button id="btnStartTournament" class="px-btn px-btn-purple lobby-start-btn" type="button">50 OYUN TURNUVA</button>
         </div>
         <div id="lobbyWaitBanner" class="lobby-wait-banner">Kurucu bekleniyor... Hazır ol!</div>
       </div>
@@ -1809,6 +2070,31 @@
       </div>
       <div class="canvas-stage">
         <canvas id="gameCanvas"></canvas>
+        <!-- Oyun Öncesi Rehber & Hazır Ekranı -->
+        <div id="briefingOverlay" class="briefing-overlay" role="dialog" aria-label="Oyun Rehberi ve Hazır Ekranı">
+          <div class="briefing-card">
+            <div class="briefing-hero">
+              <canvas id="briefingCoverCanvas" width="320" height="144"></canvas>
+            </div>
+            <div class="briefing-head">
+              <span id="briefingTitle" class="briefing-title">#01 • Limon Sinyali</span>
+              <span id="briefingMeta" class="briefing-meta">REFLEKS • 40 SN</span>
+            </div>
+            <div class="briefing-guides">
+              <div class="guide-row"><strong>🎯 Amaç:</strong><span id="briefingGoal"></span></div>
+              <div class="guide-row ctrl"><strong>👆 Nasıl Oynanır:</strong><span id="briefingControls"></span></div>
+              <div class="guide-row score"><strong>🏆 Puan &amp; İpucu:</strong><span id="briefingScoring"></span></div>
+            </div>
+          </div>
+          <div class="briefing-card">
+            <div class="section-head">
+              <span class="section-label">OYUNCU HAZIR DURUMU</span>
+              <span id="briefingReadyCount" style="font-size:10px;color:var(--green);font-weight:900;">0/4 HAZIR</span>
+            </div>
+            <div id="briefingPlayers" class="briefing-players"></div>
+          </div>
+          <button id="btnMatchReady" class="px-btn px-btn-green briefing-ready-btn" type="button">✓ HAZIRIM — BAŞLAT</button>
+        </div>
       </div>
     </section>
 
@@ -1909,6 +2195,16 @@
   <script src="games/oyun_38.js"></script>
   <script src="games/oyun_39.js"></script>
   <script src="games/oyun_40.js"></script>
+  <script src="games/oyun_41.js"></script>
+  <script src="games/oyun_42.js"></script>
+  <script src="games/oyun_43.js"></script>
+  <script src="games/oyun_44.js"></script>
+  <script src="games/oyun_45.js"></script>
+  <script src="games/oyun_46.js"></script>
+  <script src="games/oyun_47.js"></script>
+  <script src="games/oyun_48.js"></script>
+  <script src="games/oyun_49.js"></script>
+  <script src="games/oyun_50.js"></script>
   <script src="showcase.js"></script>
 </body>
 </html>

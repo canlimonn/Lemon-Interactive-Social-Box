@@ -20,14 +20,14 @@
   // Match parameters
   var TOTAL_ROUNDS = 5;
   var START_GOLD = 60;
-  var BID_DURATION = 6.8;
+  var BID_DURATION = 13.0;
   var OPENING_DURATION = 0.65;
-  var REVEAL_DURATION = 2.05;
+  var REVEAL_DURATION = 3.2;
   var CLEAN_WIN_BONUS = 10;
   var FOLD_CAUTION_BONUS = 4;
-  var MIN_EXTENSION_LEFT = 1.25;
+  var MIN_EXTENSION_LEFT = 2.0;
   var MAX_EXTENSIONS_PER_ROUND = 2;
-  var EXTENSION_STEP = 0.55;
+  var EXTENSION_STEP = 1.5;
 
   // Color palette (32-bit Modern Pixel Art)
   var COL_BG = '#0B0C18';
@@ -457,6 +457,7 @@
 
     function setupRound(idx) {
       roundIndex = idx;
+      if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundIndex + 1, TOTAL_ROUNDS);
       phase = 'BIDDING';
       roundTimer = BID_DURATION;
       roundExtensions = 0;
@@ -716,9 +717,9 @@
         gavelAnim = 0.85;
         playerCardFlash[pid] = 0.7;
 
-        // Small anti-snipe bump (capped so 5 rounds fit comfortably in 50s)
+        // Anti-snipe bump (capped by MAX_EXTENSIONS_PER_ROUND)
         if (roundTimer < MIN_EXTENSION_LEFT && roundExtensions < MAX_EXTENSIONS_PER_ROUND) {
-          roundTimer = Math.min(MIN_EXTENSION_LEFT + 0.25, roundTimer + EXTENSION_STEP);
+          roundTimer = Math.min(BID_DURATION, roundTimer + EXTENSION_STEP);
           roundExtensions++;
         }
 
@@ -1063,7 +1064,10 @@
       if (typeof payload.seq === 'number' && payload.seq < lastSyncSeq) return;
       if (typeof payload.seq === 'number') lastSyncSeq = payload.seq;
 
-      if (typeof payload.roundIndex === 'number') roundIndex = payload.roundIndex;
+      if (typeof payload.roundIndex === 'number') {
+        roundIndex = payload.roundIndex;
+        if (typeof api.setTurnInfo === 'function') api.setTurnInfo(roundIndex + 1, TOTAL_ROUNDS);
+      }
       if (payload.phase) phase = payload.phase;
       if (typeof payload.roundTimer === 'number') roundTimer = payload.roundTimer;
       if (typeof payload.currentBid === 'number') currentBid = payload.currentBid;
@@ -1659,6 +1663,8 @@
       genre: GAME_GENRE,
       category: GAME_CATEGORY,
       duration: GAME_DURATION,
+      turnBased: true,
+      totalRounds: 5,
       accent: GAME_ACCENT,
       ruleText: GAME_RULE,
       create: createGame
