@@ -142,10 +142,176 @@
     return (typeof window !== 'undefined' && window.LemonBox) ? window.LemonBox : {};
   }
 
+  function getPA() {
+    return (typeof window !== 'undefined' && window.PixelArt) ? window.PixelArt : null;
+  }
+
+  function pxScale() {
+    var PA = getPA();
+    return (PA && PA.PIXEL_SCALE) ? PA.PIXEL_SCALE : 2;
+  }
+
+  function pxFillCircle(ctx, cx, cy, r, fillCol, outlineCol, rimHighlightCol) {
+    var PA = getPA();
+    if (PA && typeof PA.fillPixelCircle === 'function') {
+      PA.fillPixelCircle(ctx, Math.round(cx), Math.round(cy), Math.round(r), fillCol, outlineCol, rimHighlightCol);
+      return;
+    }
+    var s = pxScale();
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(1, Math.round(r / s));
+    var r2 = gr * gr + Math.floor(gr * 0.45);
+    var innerR2 = Math.max(0, gr - 1) * Math.max(0, gr - 1);
+    for (var dy = -gr; dy <= gr; dy++) {
+      var dy2 = dy * dy;
+      var maxDx = Math.floor(Math.sqrt(Math.max(0, r2 - dy2)));
+      if (!outlineCol && !rimHighlightCol) {
+        ctx.fillStyle = fillCol || COL_S;
+        ctx.fillRect((gx - maxDx) * s, (gy + dy) * s, (maxDx * 2 + 1) * s, s);
+      } else {
+        for (var dx = -maxDx; dx <= maxDx; dx++) {
+          var isEdge = (dx * dx + dy2) > innerR2 || dx === -maxDx || dx === maxDx || dy === -gr || dy === gr;
+          ctx.fillStyle = (outlineCol && isEdge) ? outlineCol : (fillCol || COL_S);
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxStrokeCircle(ctx, cx, cy, r, col, thicknessPx) {
+    var PA = getPA();
+    if (PA && typeof PA.strokePixelCircle === 'function') {
+      PA.strokePixelCircle(ctx, Math.round(cx), Math.round(cy), Math.round(r), col, thicknessPx);
+      return;
+    }
+    var s = pxScale();
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(1, Math.round(r / s));
+    var tc = Math.max(1, Math.round((thicknessPx || s) / s));
+    var outer2 = (gr + tc * 0.5) * (gr + tc * 0.5);
+    var innerR = Math.max(0, gr - tc * 0.5 - 0.5);
+    var inner2 = innerR * innerR;
+    var bound = Math.ceil(gr + tc);
+    ctx.fillStyle = col || COL_S;
+    for (var dy = -bound; dy <= bound; dy++) {
+      for (var dx = -bound; dx <= bound; dx++) {
+        var d2 = dx * dx + dy * dy;
+        if (d2 <= outer2 && d2 >= inner2) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxArc(ctx, cx, cy, r, startAng, endAng, col, thicknessPx) {
+    var PA = getPA();
+    if (PA && typeof PA.drawPixelArc === 'function') {
+      PA.drawPixelArc(ctx, Math.round(cx), Math.round(cy), Math.round(r), startAng, endAng, col, thicknessPx);
+      return;
+    }
+    var s = pxScale();
+    var steps = Math.max(8, Math.ceil((Math.abs(endAng - startAng) * Math.max(8, r)) / s));
+    var thick = Math.max(s, Math.round((thicknessPx || s) / s) * s);
+    var half = Math.floor(thick / 2);
+    ctx.fillStyle = col || COL_S;
+    for (var i = 0; i <= steps; i++) {
+      var a = startAng + (endAng - startAng) * (i / steps);
+      var pxX = Math.round((cx + Math.cos(a) * r) / s) * s;
+      var pxY = Math.round((cy + Math.sin(a) * r) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, thick, thick);
+    }
+  }
+
+  function pxLine(ctx, x0, y0, x1, y1, col, thicknessPx) {
+    var PA = getPA();
+    if (PA && typeof PA.drawPixelLine === 'function') {
+      PA.drawPixelLine(ctx, Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1), col, thicknessPx);
+      return;
+    }
+    var s = pxScale();
+    var gx0 = Math.round(x0 / s);
+    var gy0 = Math.round(y0 / s);
+    var gx1 = Math.round(x1 / s);
+    var gy1 = Math.round(y1 / s);
+    var dx = Math.abs(gx1 - gx0);
+    var dy = Math.abs(gy1 - gy0);
+    var sx = gx0 < gx1 ? 1 : -1;
+    var sy = gy0 < gy1 ? 1 : -1;
+    var err = dx - dy;
+    var thick = Math.max(s, Math.round((thicknessPx || s) / s) * s);
+    var half = Math.floor((thick - s) / 2);
+    ctx.fillStyle = col || '#FFFFFF';
+    var guard = 0;
+    while (guard++ < 1200) {
+      ctx.fillRect(gx0 * s - half, gy0 * s - half, thick, thick);
+      if (gx0 === gx1 && gy0 === gy1) break;
+      var e2 = err * 2;
+      if (e2 > -dy) { err -= dy; gx0 += sx; }
+      if (e2 < dx) { err += dx; gy0 += sy; }
+    }
+  }
+
+  function pxContactShadow(ctx, cx, cy, rx, ry) {
+    var PA = getPA();
+    if (PA && typeof PA.drawContactShadow === 'function') {
+      PA.drawContactShadow(ctx, Math.round(cx), Math.round(cy), Math.round(rx), Math.round(ry));
+      return;
+    }
+    var s = pxScale();
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(2, Math.round(rx / s));
+    var gry = Math.max(1, Math.round(ry / s));
+    ctx.fillStyle = '#121024';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
+    }
+  }
+
+  function pxDitherRadial(ctx, cx, cy, r, col, density) {
+    var PA = getPA();
+    if (PA && typeof PA.fillDitherRadial === 'function') {
+      PA.fillDitherRadial(ctx, Math.round(cx), Math.round(cy), Math.round(r), col, density);
+      return;
+    }
+    var s = pxScale();
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(2, Math.round(r / s));
+    ctx.fillStyle = col || COL_S;
+    for (var dy = -gr; dy <= gr; dy++) {
+      for (var dx = -gr; dx <= gr; dx++) {
+        if ((dx * dx + dy * dy) <= gr * gr && ((gx + dx + gy + dy) & 1) === 0) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxTileTexture(ctx, x, y, w, h, tileName) {
+    var PA = getPA();
+    if (PA && typeof PA.fillTileTexture === 'function') {
+      PA.fillTileTexture(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), tileName);
+      return;
+    }
+    ctx.fillStyle = '#121024';
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
   function drawBox(ctx, x, y, w, h, fill, border, shadow) {
+    var PA = getPA();
+    if (PA && typeof PA.drawNotchedBox === 'function') {
+      PA.drawNotchedBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, shadow);
+      return;
+    }
     var LB = getLB();
     if (typeof LB.drawPixelBox === 'function') {
-      LB.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
+      LB.drawPixelBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, shadow);
       return;
     }
     var rx = Math.round(x);
@@ -995,59 +1161,58 @@
     function drawLabBackground(ctx, curPol) {
       var pCol = poleColor(curPol);
 
-      // Deep lab floor
-      ctx.fillStyle = '#0D1022';
-      ctx.fillRect(VIEW_X, VIEW_Y, VIEW_W, VIEW_H);
+      // Crisp pixel-tiled lab floor
+      pxTileTexture(ctx, VIEW_X, VIEW_Y, VIEW_W, VIEW_H, 'grid');
 
-      // Subtle metallic floor tile grid
-      ctx.fillStyle = '#141933';
+      // Subtle metallic floor tile grid overlay
+      ctx.fillStyle = '#181E3D';
       var gx, gy;
       for (gx = VIEW_X + 24; gx < VIEW_X + VIEW_W; gx += 32) {
-        ctx.fillRect(gx, VIEW_Y, 2, VIEW_H);
+        ctx.fillRect(Math.round(gx), VIEW_Y, 2, VIEW_H);
       }
       for (gy = VIEW_Y + 24; gy < VIEW_Y + VIEW_H; gy += 32) {
-        ctx.fillRect(VIEW_X, gy, VIEW_W, 2);
+        ctx.fillRect(VIEW_X, Math.round(gy), VIEW_W, 2);
       }
       // Subtle rivets at grid intersections
-      ctx.fillStyle = '#1F264A';
+      ctx.fillStyle = '#252E59';
       for (gx = VIEW_X + 24; gx < VIEW_X + VIEW_W; gx += 64) {
         for (gy = VIEW_Y + 24; gy < VIEW_Y + VIEW_H; gy += 64) {
-          ctx.fillRect(gx - 1, gy - 1, 4, 4);
+          ctx.fillRect(Math.round(gx) - 1, Math.round(gy) - 1, 4, 4);
         }
       }
 
       // Faint giant watermark of active polarity in background
       ctx.save();
       ctx.globalAlpha = 0.08 + (localArena && localArena.flipFlash > 0 ? localArena.flipFlash * 0.25 : 0);
-      drawText(ctx, poleLabel(curPol), CX, CY + 4, 150, pCol, 'center', null);
+      drawText(ctx, poleLabel(curPol), Math.round(CX), Math.round(CY) + 4, 150, pCol, 'center', null);
       ctx.restore();
 
-      // Concentric magnetic flux rings (animated pulse)
+      // Concentric stepped pixel magnetic flux rings (animated dashed arc segments)
       var ringPhase = (animTime * 28) % 36;
       var radii = [56, 98, 140];
+      var segCounts = [12, 16, 20];
+      var ringCol = curPol === POLE_N ? COL_N : COL_S;
+      ctx.save();
+      ctx.globalAlpha = 0.24;
       for (var rIdx = 0; rIdx < radii.length; rIdx++) {
         var rr = radii[rIdx];
-        ctx.save();
-        ctx.strokeStyle = curPol === POLE_N ? 'rgba(255, 51, 102, 0.22)' : 'rgba(0, 240, 255, 0.22)';
-        ctx.lineWidth = rIdx === 0 ? 2 : 1.5;
-        ctx.setLineDash([6, 6]);
-        ctx.lineDashOffset = curPol === POLE_N ? -animTime * 22 : animTime * 22;
-        ctx.beginPath();
-        ctx.arc(CX, CY, rr, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        var segs = segCounts[rIdx];
+        var stepAng = (Math.PI * 2) / segs;
+        var dashSpan = stepAng * 0.48;
+        var rotOff = animTime * (curPol === POLE_N ? 0.32 : -0.32) * (rIdx === 1 ? -0.8 : 1);
+        for (var si = 0; si < segs; si++) {
+          var a0 = rotOff + si * stepAng;
+          pxArc(ctx, CX, CY, rr, a0, a0 + dashSpan, ringCol, 2);
+        }
       }
+      ctx.restore();
 
-      // Subtle expanding ambient magnetic wave
-      var waveR = 34 + (ringPhase / 36) * 116;
-      var waveAlpha = (1 - ringPhase / 36) * 0.16;
+      // Subtle expanding ambient magnetic wave (stepped pixel circle)
+      var waveR = Math.round(34 + (ringPhase / 36) * 116);
+      var waveAlpha = (1 - ringPhase / 36) * 0.18;
       ctx.save();
-      ctx.strokeStyle = pCol;
       ctx.globalAlpha = waveAlpha;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(CX, CY, waveR, 0, Math.PI * 2);
-      ctx.stroke();
+      pxStrokeCircle(ctx, CX, CY, waveR, pCol, 2);
       ctx.restore();
 
       // 8 directional magnetic flux pips orbiting core
@@ -1064,23 +1229,25 @@
       // 4 Corner Tesla Coil Pylons
       for (var c = 0; c < COIL_POSITIONS.length; c++) {
         var cp = COIL_POSITIONS[c];
+        var cpx = Math.round(cp.x);
+        var cpy = Math.round(cp.y);
         // Base steel mount
-        ctx.fillStyle = '#090A14';
-        ctx.fillRect(cp.x - 13, cp.y - 13, 26, 26);
+        ctx.fillStyle = '#121024';
+        ctx.fillRect(cpx - 13, cpy - 13, 26, 26);
         ctx.fillStyle = '#2B3258';
-        ctx.fillRect(cp.x - 11, cp.y - 11, 22, 22);
+        ctx.fillRect(cpx - 11, cpy - 11, 22, 22);
         // Copper coil rings
         ctx.fillStyle = '#C87533';
-        ctx.fillRect(cp.x - 8, cp.y - 8, 16, 16);
+        ctx.fillRect(cpx - 8, cpy - 8, 16, 16);
         ctx.fillStyle = '#FF9E44';
-        ctx.fillRect(cp.x - 6, cp.y - 6, 12, 12);
+        ctx.fillRect(cpx - 6, cpy - 6, 12, 12);
         // Glowing polarity capacitor orb
         var glowPulse = 0.65 + 0.35 * Math.sin(animTime * 6 + c * 1.5);
         ctx.fillStyle = pCol;
         ctx.globalAlpha = glowPulse;
-        ctx.fillRect(cp.x - 4, cp.y - 4, 8, 8);
+        ctx.fillRect(cpx - 4, cpy - 4, 8, 8);
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(cp.x - 2, cp.y - 2, 4, 4);
+        ctx.fillRect(cpx - 2, cpy - 2, 4, 4);
         ctx.globalAlpha = 1;
       }
 
@@ -1134,33 +1301,29 @@
 
         ctx.save();
         if (!samePole) {
-          // ATTRACT tether: glowing pull beam with dots streaming toward core
-          ctx.strokeStyle = o.kind === 'mine' ? 'rgba(255, 51, 102, ' + (0.28 + strength * 0.5).toFixed(2) + ')' : 'rgba(255, 230, 0, ' + (0.25 + strength * 0.55).toFixed(2) + ')';
-          ctx.lineWidth = o.kind === 'super' ? 3 : 2;
-          ctx.setLineDash([4, 5]);
-          ctx.lineDashOffset = animTime * 68;
-          ctx.beginPath();
-          ctx.moveTo(o.x, o.y);
-          ctx.lineTo(CX, CY);
-          ctx.stroke();
+          // ATTRACT tether: crisp pixel energy beads streaming toward core
+          var tetherCol = o.kind === 'mine' ? COL_N : COL_GOLD;
+          var beadSize = o.kind === 'super' ? 4 : 2;
+          var stepDist = 10;
+          var scrollOff = (animTime * 68) % stepDist;
+          ctx.fillStyle = tetherCol;
+          ctx.globalAlpha = 0.28 + strength * 0.55;
+          for (var dist = r - scrollOff; dist > CORE_RADIUS + 4; dist -= stepDist) {
+            var frac = dist / r;
+            var bx = Math.round(CX + dx * frac);
+            var by = Math.round(CY + dy * frac);
+            ctx.fillRect(bx - Math.floor(beadSize * 0.5), by - Math.floor(beadSize * 0.5), beadSize, beadSize);
+          }
         } else {
-          // REPEL shield arc: bright push chevron pushing object away from core
+          // REPEL shield arc: bright stepped pixel chevron pushing object away from core
           var ang = Math.atan2(dy, dx);
-          var arcR = Math.max(CORE_RADIUS + 8, r - o.r - 8);
-          ctx.strokeStyle = poleColor(curPol);
+          var arcR = Math.round(Math.max(CORE_RADIUS + 8, r - o.r - 8));
           ctx.globalAlpha = 0.35 + strength * 0.55;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(CX, CY, arcR, ang - 0.28, ang + 0.28);
-          ctx.stroke();
+          pxArc(ctx, CX, CY, arcR, ang - 0.28, ang + 0.28, poleColor(curPol), 4);
 
           // Second inner push wave when very close
           if (r < 96) {
-            ctx.strokeStyle = '#FFFFFF';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(CX, CY, Math.max(CORE_RADIUS + 5, arcR - 7), ang - 0.22, ang + 0.22);
-            ctx.stroke();
+            pxArc(ctx, CX, CY, Math.round(Math.max(CORE_RADIUS + 5, arcR - 7)), ang - 0.22, ang + 0.22, '#FFFFFF', 2);
           }
         }
         ctx.restore();
@@ -1175,63 +1338,48 @@
 
       ctx.save();
 
+      // Grounded stepped pixel contact shadow
+      pxContactShadow(ctx, rx, ry + Math.round(r) + 2, Math.round(r * 0.85), Math.max(4, Math.round(r * 0.3)));
+
       // Super orb rotating pixel star rays
       if (isSuper) {
         var rayLen = r + 7 + Math.sin(animTime * 10 + spin) * 2;
-        ctx.strokeStyle = COL_GOLD;
-        ctx.lineWidth = 3;
         for (var a = 0; a < 4; a++) {
           var ra = spin * 0.8 + (Math.PI * a) / 2;
-          ctx.beginPath();
-          ctx.moveTo(rx + Math.cos(ra) * (r - 2), ry + Math.sin(ra) * (r - 2));
-          ctx.lineTo(rx + Math.cos(ra) * rayLen, ry + Math.sin(ra) * rayLen);
-          ctx.stroke();
+          pxLine(
+            ctx,
+            rx + Math.cos(ra) * (r - 2),
+            ry + Math.sin(ra) * (r - 2),
+            rx + Math.cos(ra) * rayLen,
+            ry + Math.sin(ra) * rayLen,
+            COL_GOLD,
+            2
+          );
         }
       }
 
-      // Outer polarity ring (glowing N red or S cyan)
-      ctx.fillStyle = '#0B0C18';
-      ctx.beginPath();
-      ctx.arc(rx, ry, r + 4, 0, Math.PI * 2);
-      ctx.fill();
+      // Outer polarity ring (glowing N red or S cyan with selective dark outline)
+      pxFillCircle(ctx, rx, ry, r + 3, pCol, '#121024', pBright);
 
-      ctx.fillStyle = pCol;
-      ctx.beginPath();
-      ctx.arc(rx, ry, r + 2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Pixel-stepped dark inner frame
-      ctx.fillStyle = '#0B0C18';
-      ctx.beginPath();
-      ctx.arc(rx, ry, r - 1, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Golden energy body
-      ctx.fillStyle = isSuper ? COL_SUPER : COL_GOLD_DARK;
-      ctx.beginPath();
-      ctx.arc(rx, ry, r - 2.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = COL_GOLD;
-      ctx.beginPath();
-      ctx.arc(rx - 1, ry - 1, r - 4.5, 0, Math.PI * 2);
-      ctx.fill();
+      // Golden energy body with inner dark pixel frame
+      pxFillCircle(ctx, rx, ry, r - 1, isSuper ? COL_SUPER : COL_GOLD_DARK, '#121024', null);
+      pxFillCircle(ctx, rx - 1, ry - 1, Math.max(2, r - 4), COL_GOLD, null, isSuper ? '#FFFFFF' : COL_GOLD_BRIGHT);
 
       // Specular pixel highlight
       ctx.fillStyle = isSuper ? '#FFFFFF' : COL_GOLD_BRIGHT;
       ctx.fillRect(rx - Math.round(r * 0.45), ry - Math.round(r * 0.52), 4, 4);
 
       // High-contrast polarity letter badge in center
-      ctx.fillStyle = '#0B0C18';
+      ctx.fillStyle = '#121024';
       ctx.fillRect(rx - 6, ry - 6, 12, 12);
       ctx.fillStyle = pCol;
       ctx.fillRect(rx - 5, ry - 5, 10, 10);
-      drawText(ctx, poleLabel(pol), rx, ry + 0.5, 9.5, '#0B0C18', 'center', null);
+      drawText(ctx, poleLabel(pol), rx, ry, 9.5, '#121024', 'center', null);
 
       // Super crown glint
       if (isSuper) {
         ctx.fillStyle = pBright;
-        ctx.fillRect(rx - 2, ry - r - 5, 4, 3);
+        ctx.fillRect(rx - 2, ry - Math.round(r) - 5, 4, 3);
       }
 
       ctx.restore();
@@ -1245,54 +1393,32 @@
 
       ctx.save();
 
-      // 8 rotating sharp plasma spikes
+      // Grounded stepped pixel contact shadow
+      pxContactShadow(ctx, rx, ry + Math.round(r) + 2, Math.round(r * 0.9), Math.max(4, Math.round(r * 0.32)));
+
+      // 8 rotating sharp pixel-stepped plasma spikes
       for (var s = 0; s < 8; s++) {
         var ang = spin + (Math.PI * 2 * s) / 8;
+        var baseX = rx + Math.cos(ang) * (r - 2);
+        var baseY = ry + Math.sin(ang) * (r - 2);
         var tipX = rx + Math.cos(ang) * (r + 6);
         var tipY = ry + Math.sin(ang) * (r + 6);
-        var leftX = rx + Math.cos(ang - 0.34) * (r - 2);
-        var leftY = ry + Math.sin(ang - 0.34) * (r - 2);
-        var rightX = rx + Math.cos(ang + 0.34) * (r - 2);
-        var rightY = ry + Math.sin(ang + 0.34) * (r - 2);
+        var spikeCol = s % 2 === 0 ? pCol : '#B8C0E0';
 
-        ctx.fillStyle = '#0B0C18';
-        ctx.beginPath();
-        ctx.moveTo(tipX, tipY);
-        ctx.lineTo(leftX, leftY);
-        ctx.lineTo(rightX, rightY);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.strokeStyle = s % 2 === 0 ? pCol : '#B8C0E0';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        pxLine(ctx, baseX, baseY, tipX, tipY, '#121024', 4);
+        pxLine(ctx, baseX, baseY, tipX, tipY, spikeCol, 2);
       }
 
-      // Dark steel octagonal hazard shell
-      ctx.fillStyle = '#0B0C18';
-      ctx.beginPath();
-      ctx.arc(rx, ry, r + 1, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#1D213B';
-      ctx.beginPath();
-      ctx.arc(rx, ry, r - 1, 0, Math.PI * 2);
-      ctx.fill();
+      // Dark steel hazard shell with crisp pixel outline & bevel
+      pxFillCircle(ctx, rx, ry, r, '#1D213B', '#121024', '#3E4782');
 
       // Pulsing inner polarity ring
-      ctx.strokeStyle = pCol;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(rx, ry, r - 3, 0, Math.PI * 2);
-      ctx.stroke();
+      pxStrokeCircle(ctx, rx, ry, Math.max(3, r - 3), pCol, 2);
 
       // Dark hazard core + bold N/S label
-      ctx.fillStyle = pulse > 0.55 ? poleDark(pol) : '#0B0C18';
-      ctx.beginPath();
-      ctx.arc(rx, ry, r - 5, 0, Math.PI * 2);
-      ctx.fill();
+      pxFillCircle(ctx, rx, ry, Math.max(2, r - 5), pulse > 0.55 ? poleDark(pol) : '#121024', null, null);
 
-      drawText(ctx, poleLabel(pol), rx, ry + 0.5, 11, pCol, 'center', '#0B0C18');
+      drawText(ctx, poleLabel(pol), rx, ry, 11, pCol, 'center', '#121024');
 
       ctx.restore();
     }
@@ -1304,55 +1430,39 @@
       var pDark = poleDark(curPol);
 
       var pulseBoost = corePulse * 5;
-      var coreR = CORE_RADIUS + pulseBoost * 0.35;
+      var coreR = Math.round(CORE_RADIUS + pulseBoost * 0.35);
 
       ctx.save();
 
-      // Outer magnetic aura glow
-      ctx.fillStyle = curPol === POLE_N ? 'rgba(255, 51, 102, 0.22)' : 'rgba(0, 240, 255, 0.22)';
-      ctx.beginPath();
-      ctx.arc(CX, CY, coreR + 10 + Math.sin(animTime * 6) * 2, 0, Math.PI * 2);
-      ctx.fill();
+      // Ordered 4x4 Bayer radial dither magnetic aura glow
+      pxDitherRadial(ctx, CX, CY, Math.round(coreR + 14 + Math.sin(animTime * 6) * 2), pCol, 0.42);
+
+      // Grounded stepped contact shadow beneath magnet housing
+      pxContactShadow(ctx, CX, CY + coreR + 2, Math.round(coreR * 0.92), 7);
 
       // 4 rotating steel clamp brackets around the magnet disk
       for (var b = 0; b < 4; b++) {
         var ba = animTime * (curPol === POLE_N ? 1.2 : -1.2) + (Math.PI * b) / 2;
         var bx = Math.round(CX + Math.cos(ba) * (coreR + 3));
         var by = Math.round(CY + Math.sin(ba) * (coreR + 3));
-        ctx.fillStyle = '#0B0C18';
+        ctx.fillStyle = '#121024';
         ctx.fillRect(bx - 5, by - 5, 10, 10);
         ctx.fillStyle = pBright;
         ctx.fillRect(bx - 3, by - 3, 6, 6);
       }
 
-      // Main magnet body outline
-      ctx.fillStyle = '#0B0C18';
-      ctx.beginPath();
-      ctx.arc(CX, CY, coreR + 2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Outer colored metallic rim
-      ctx.fillStyle = pCol;
-      ctx.beginPath();
-      ctx.arc(CX, CY, coreR, 0, Math.PI * 2);
-      ctx.fill();
+      // Outer colored metallic rim with dark pixel outline & sunlit rim highlight
+      pxFillCircle(ctx, CX, CY, coreR + 1, pCol, '#121024', pBright);
 
       // Inner dark chamber housing
-      ctx.fillStyle = pDark;
-      ctx.beginPath();
-      ctx.arc(CX, CY, coreR - 4, 0, Math.PI * 2);
-      ctx.fill();
+      pxFillCircle(ctx, CX, CY, coreR - 4, pDark, '#121024', null);
 
-      // Subtle inner highlight arc
-      ctx.strokeStyle = pBright;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(CX, CY, coreR - 2, -Math.PI * 0.85, -Math.PI * 0.15);
-      ctx.stroke();
+      // Subtle inner stepped highlight arc
+      pxArc(ctx, CX, CY, coreR - 2, -Math.PI * 0.85, -Math.PI * 0.15, pBright, 2);
 
       // Draw local player's pixel avatar neatly centered inside top portion of magnet
       if (localArena) {
-        renderAvatarSafe(ctx, localArena.avatarId, CX - 11, CY - 16, 22);
+        renderAvatarSafe(ctx, localArena.avatarId, Math.round(CX - 11), Math.round(CY - 16), 22);
       }
 
       // Crisp high-contrast N / S polarity pill docked on bottom of core
@@ -1360,11 +1470,11 @@
       var pillH = 16;
       var pillX = Math.round(CX - pillW * 0.5);
       var pillY = Math.round(CY + 8);
-      ctx.fillStyle = '#0B0C18';
+      ctx.fillStyle = '#121024';
       ctx.fillRect(pillX - 2, pillY - 2, pillW + 4, pillH + 4);
       ctx.fillStyle = pCol;
       ctx.fillRect(pillX, pillY, pillW, pillH);
-      drawText(ctx, poleLabel(curPol), CX, pillY + pillH * 0.5 + 0.5, 12, '#0B0C18', 'center', null);
+      drawText(ctx, poleLabel(curPol), Math.round(CX), Math.round(pillY + pillH * 0.5), 12, '#121024', 'center', null);
 
       ctx.restore();
     }
@@ -1384,17 +1494,13 @@
       drawLabBackground(ctx, curPol);
       drawSpawnTelegraphs(ctx);
 
-      // Expanding polarity flip shockwaves
+      // Expanding polarity flip shockwaves (stepped pixel circle)
       for (var w = 0; w < shockwaves.length; w++) {
         var sw = shockwaves[w];
         var alpha = clamp(sw.life / sw.maxLife, 0, 1);
         ctx.save();
-        ctx.strokeStyle = sw.color;
         ctx.globalAlpha = alpha * 0.85;
-        ctx.lineWidth = 4 * alpha + 1;
-        ctx.beginPath();
-        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-        ctx.stroke();
+        pxStrokeCircle(ctx, Math.round(sw.x), Math.round(sw.y), Math.round(sw.r), sw.color, Math.max(2, Math.round(4 * alpha + 1)));
         ctx.restore();
       }
 
@@ -1587,16 +1693,19 @@
         // Electric spark crackle directly across score bar when zapped by a repelled mine
         if (a.sparkFlash > 0) {
           ctx.save();
-          ctx.strokeStyle = Math.floor(animTime * 28) % 2 === 0 ? COL_GOLD : COL_S;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(sbX, sbY + 5);
-          ctx.lineTo(sbX + 16, sbY + (Math.sin(animTime * 50) > 0 ? 1 : 9));
-          ctx.lineTo(sbX + 34, sbY + (Math.sin(animTime * 50) > 0 ? 9 : 1));
-          ctx.lineTo(sbX + 52, sbY + (Math.sin(animTime * 50) > 0 ? 2 : 8));
-          ctx.lineTo(sbX + sbW, sbY + 5);
-          ctx.stroke();
-          drawText(ctx, '\u26a1', cardX + 14, CARD_Y + 42, 12, COL_GOLD, 'center', '#0B0C18');
+          var zapCol = Math.floor(animTime * 28) % 2 === 0 ? COL_GOLD : COL_S;
+          var zUp = Math.sin(animTime * 50) > 0;
+          var zPts = [
+            { x: sbX, y: sbY + 5 },
+            { x: sbX + 16, y: sbY + (zUp ? 1 : 9) },
+            { x: sbX + 34, y: sbY + (zUp ? 9 : 1) },
+            { x: sbX + 52, y: sbY + (zUp ? 2 : 8) },
+            { x: sbX + sbW, y: sbY + 5 }
+          ];
+          for (var zi = 1; zi < zPts.length; zi++) {
+            pxLine(ctx, zPts[zi - 1].x, zPts[zi - 1].y, zPts[zi].x, zPts[zi].y, zapCol, 2);
+          }
+          drawText(ctx, '\u26a1', cardX + 14, CARD_Y + 42, 12, COL_GOLD, 'center', '#121024');
           ctx.restore();
         }
       }
@@ -1611,31 +1720,24 @@
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        // Outer colored electric glow
-        ctx.strokeStyle = arc.color;
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
+        // Outer colored electric pixel glow
         for (var j = 1; j < pts.length; j++) {
-          ctx.lineTo(pts[j].x, pts[j].y);
+          pxLine(ctx, pts[j - 1].x, pts[j - 1].y, pts[j].x, pts[j].y, arc.color, 6);
         }
-        ctx.stroke();
-
-        // Mid gold bolt
-        ctx.strokeStyle = arc.accent;
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        // Inner white-hot core
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        // Mid gold pixel bolt
+        for (var j2 = 1; j2 < pts.length; j2++) {
+          pxLine(ctx, pts[j2 - 1].x, pts[j2 - 1].y, pts[j2].x, pts[j2].y, arc.accent, 4);
+        }
+        // Inner white-hot pixel core
+        for (var j3 = 1; j3 < pts.length; j3++) {
+          pxLine(ctx, pts[j3 - 1].x, pts[j3 - 1].y, pts[j3].x, pts[j3].y, '#FFFFFF', 2);
+        }
 
         // Spark flash starburst at target score bar
-        var r = 8 + (1 - alpha) * 10;
+        var r = Math.round(8 + (1 - alpha) * 10);
         ctx.fillStyle = COL_GOLD;
-        ctx.fillRect(Math.round(arc.destX - r * 0.5), Math.round(arc.destY - 2), Math.round(r), 4);
-        ctx.fillRect(Math.round(arc.destX - 2), Math.round(arc.destY - r * 0.5), 4, Math.round(r));
+        ctx.fillRect(Math.round(arc.destX - r * 0.5), Math.round(arc.destY) - 2, r, 4);
+        ctx.fillRect(Math.round(arc.destX) - 2, Math.round(arc.destY - r * 0.5), 4, r);
         ctx.restore();
       }
     }
@@ -1756,6 +1858,7 @@
 
       render: function (ctx) {
         if (!ctx) return;
+        ctx.imageSmoothingEnabled = false;
         ctx.fillStyle = COL_BG;
         ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 

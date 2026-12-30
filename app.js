@@ -549,26 +549,57 @@
     };
   })();
 
-  // Avatar & Pixel helpers
-  function drawAvatar(ctx, avatarId, x, y, size) {
+  // Avatar & Pixel helpers (Offscreen Sprite Matrix Baking + 4-Frame Idle Animation + Notched UI)
+  function ensureAvatarsBaked() {
+    if (window.PixelArt && typeof window.PixelArt.bakeAvatarFrames === 'function') {
+      window.PixelArt.bakeAvatarFrames(AVATARS);
+    }
+  }
+
+  function drawAvatar(ctx, avatarId, x, y, size, opts) {
     const idx = Math.abs(Number(avatarId) || 0) % AVATARS.length;
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    const sz = Math.max(12, Math.round(size || 24));
+    const options = opts || {};
+    const animFrame = typeof options.frame === 'number'
+      ? options.frame
+      : Math.floor((state.animClock || 0) * 4.5 + idx * 0.7) % 4;
+
+    // Default contact shadow inside live canvas matches unless explicitly disabled
+    const showShadow = options.contactShadow !== undefined
+      ? Boolean(options.contactShadow)
+      : (state.screen === 'gameScreen' && sz >= 18);
+
+    if (window.PixelArt && typeof window.PixelArt.drawBakedAvatar === 'function') {
+      if (window.PixelArt.drawBakedAvatar(ctx, idx, rx, ry, sz, {
+        frame: options.animate === false ? 0 : animFrame,
+        hitFlash: Boolean(options.hitFlash),
+        contactShadow: showShadow
+      })) {
+        return;
+      }
+    }
+
+    // Headless / fallback path (strictly integer rounded, hue-shifted selective outline)
     const av = AVATARS[idx];
     const grid = 12;
-    const cell = size / grid;
+    const cell = sz / grid;
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
     for (let r = 0; r < grid; r++) {
       const row = av.rows[r];
       for (let c = 0; c < grid; c++) {
         const ch = row[c];
         if (ch === '.' || !ch) continue;
-        const col = av.palette[ch];
+        const col = options.hitFlash ? '#FFFBE6' : av.palette[ch];
         if (!col) continue;
         ctx.fillStyle = col;
         ctx.fillRect(
-          Math.floor(x + c * cell),
-          Math.floor(y + r * cell),
-          Math.ceil(cell + 0.05),
-          Math.ceil(cell + 0.05)
+          Math.round(rx + c * cell),
+          Math.round(ry + r * cell),
+          Math.max(1, Math.round((c + 1) * cell) - Math.round(c * cell)),
+          Math.max(1, Math.round((r + 1) * cell) - Math.round(r * cell))
         );
       }
     }
@@ -583,48 +614,56 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const pad = Math.max(0, Math.floor((canvas.width % 12) / 2));
     const drawSize = canvas.width - pad * 2;
-    drawAvatar(ctx, avatarId, pad, pad, drawSize);
+    drawAvatar(ctx, avatarId, pad, pad, drawSize, { animate: false, contactShadow: false });
   }
 
   function drawPixelBox(ctx, x, y, w, h, fill, border, shadow) {
+    if (window.PixelArt && typeof window.PixelArt.drawNotchedBox === 'function') {
+      window.PixelArt.drawNotchedBox(ctx, x, y, w, h, fill, border, shadow, 2);
+      return;
+    }
     const rx = Math.round(x);
     const ry = Math.round(y);
     const rw = Math.round(w);
     const rh = Math.round(h);
-    const bw = 3;
+    const bw = 2;
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
     if (shadow) {
       ctx.fillStyle = shadow;
       ctx.fillRect(rx + 2, ry + 4, rw, rh);
     }
-    ctx.fillStyle = border || '#3E4782';
+    ctx.fillStyle = border || '#42467A';
     ctx.fillRect(rx, ry, rw, rh);
-    ctx.fillStyle = fill || '#1B1E38';
+    ctx.fillStyle = fill || '#27264D';
     ctx.fillRect(rx + bw, ry + bw, rw - bw * 2, rh - bw * 2);
-    // crisp top inner bevel
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillStyle = '#5E6899';
     ctx.fillRect(rx + bw, ry + bw, rw - bw * 2, 2);
     ctx.restore();
   }
 
   function drawPixelText(ctx, text, x, y, size, color, align, outlineColor) {
     const px = Math.round(size || 16);
+    const rx = Math.round(x);
+    const ry = Math.round(y);
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
     ctx.font = '900 ' + px + 'px "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, monospace';
     ctx.textAlign = align || 'center';
     ctx.textBaseline = 'middle';
     const str = String(text);
     if (outlineColor) {
+      const safeOut = (outlineColor === '#000000' || outlineColor === '#000') ? '#121024' : outlineColor;
       const off = Math.max(2, Math.round(px * 0.12));
-      ctx.fillStyle = outlineColor;
-      ctx.fillText(str, x - off, y);
-      ctx.fillText(str, x + off, y);
-      ctx.fillText(str, x, y - off);
-      ctx.fillText(str, x, y + off);
-      ctx.fillText(str, x + off, y + off);
+      ctx.fillStyle = safeOut;
+      ctx.fillText(str, rx - off, ry);
+      ctx.fillText(str, rx + off, ry);
+      ctx.fillText(str, rx, ry - off);
+      ctx.fillText(str, rx, ry + off);
+      ctx.fillText(str, rx + off, ry + off);
     }
-    ctx.fillStyle = color || '#FFFFFF';
-    ctx.fillText(str, x, y);
+    ctx.fillStyle = color || '#FFFBE6';
+    ctx.fillText(str, rx, ry);
     ctx.restore();
   }
 
@@ -672,7 +711,9 @@
     lastScoreSyncTs: 0,
     hudScoreCache: '',
     // Effects
+    animClock: 0,
     particles: [],
+    hitFlashes: [],
     popups: [],
     shakePower: 0,
     // Confetti
@@ -1157,10 +1198,10 @@
       btn.setAttribute('aria-label', (g.number || '00') + ' ' + (g.title || g.id));
       btn.setAttribute('title', (g.number || '00') + ' ' + (g.title || g.id));
 
-      // Pure zero-text custom 32-bit pixel art cover canvas
+      // Pure zero-text custom 160x72 elite pixel art cover canvas
       const cv = document.createElement('canvas');
-      cv.width = 80;
-      cv.height = 48;
+      cv.width = 160;
+      cv.height = 72;
       cv.className = 'game-cover-canvas';
       if (window.LemonShowcase && typeof window.LemonShowcase.renderTileCover === 'function') {
         window.LemonShowcase.renderTileCover(cv, g);
@@ -2017,10 +2058,18 @@
         start: AudioEngine.start
       },
       burst: function (x, y, color, count) {
-        spawnBurst(x, y, color || '#FFE600', count || 10);
+        spawnBurst(x, y, color || '#FFD426', count || 10);
+      },
+      hitFlash: function (x, y, size) {
+        spawnHitFlash(x, y, size || 16);
+      },
+      drawContactShadow: function (ctx, cx, cy, rx, ry) {
+        if (window.PixelArt && typeof window.PixelArt.drawContactShadow === 'function') {
+          window.PixelArt.drawContactShadow(ctx, cx, cy, rx, ry);
+        }
       },
       popup: function (x, y, text, color) {
-        spawnPopup(x, y, text, color || '#FFE600');
+        spawnPopup(x, y, text, color || '#FFD426');
       },
       shake: function (power) {
         state.shakePower = Math.max(state.shakePower, Math.min(18, Number(power) || 6));
@@ -2174,36 +2223,56 @@
     }
   }
 
+  function spawnHitFlash(x, y, size) {
+    const ps = (window.PixelArt && window.PixelArt.PIXEL_SCALE) || 2;
+    const sz = Math.max(ps * 3, Math.round((size || 16) / ps) * ps);
+    state.hitFlashes.push({
+      x: Math.round(x / ps) * ps,
+      y: Math.round(y / ps) * ps,
+      size: sz,
+      frames: 2
+    });
+  }
+
   function spawnBurst(x, y, color, count) {
-    const n = Math.min(28, Math.max(3, count || 10));
+    const ps = (window.PixelArt && window.PixelArt.PIXEL_SCALE) || 2;
+    const n = Math.min(24, Math.max(3, count || 10));
+    const outlineCol = (window.PixelArt && window.PixelArt.getSelectiveOutline)
+      ? window.PixelArt.getSelectiveOutline(color || '#FFD426', false)
+      : '#1B1936';
+    // 2-frame crisp white hit-flash spark at impact origin
+    spawnHitFlash(x, y, count >= 14 ? 14 : 10);
     for (let i = 0; i < n; i++) {
-      const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.5;
+      const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.45;
       const spd = 45 + Math.random() * 140;
       state.particles.push({
         x: x,
         y: y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - 35,
-        size: 4 + Math.floor(Math.random() * 4),
+        // Strictly uniform 1x1 or 2x2 virtual pixel squares (no mixels)
+        size: (i % 3 === 0) ? ps * 2 : ps,
         color: color,
-        life: 0.35 + Math.random() * 0.3,
-        maxLife: 0.65
+        outline: outlineCol,
+        life: 0.32 + Math.random() * 0.28,
+        maxLife: 0.60
       });
     }
   }
 
   function spawnPopup(x, y, text, color) {
     state.popups.push({
-      x: Math.max(36, Math.min(LOGICAL_W - 36, x)),
-      y: Math.max(30, y),
+      x: Math.round(Math.max(36, Math.min(LOGICAL_W - 36, x))),
+      y: Math.round(Math.max(30, y)),
       text: String(text),
-      color: color || '#FFE600',
+      color: color || '#FFD426',
       life: 0.85,
       maxLife: 0.85
     });
   }
 
   function updateEffects(dt) {
+    state.animClock = (state.animClock || 0) + dt;
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const pt = state.particles[i];
       pt.x += pt.vx * dt;
@@ -2211,6 +2280,10 @@
       pt.vy += 260 * dt;
       pt.life -= dt;
       if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.hitFlashes.length - 1; i >= 0; i--) {
+      state.hitFlashes[i].frames -= 1;
+      if (state.hitFlashes[i].frames <= 0) state.hitFlashes.splice(i, 1);
     }
     for (let i = state.popups.length - 1; i >= 0; i--) {
       const pp = state.popups[i];
@@ -2226,24 +2299,29 @@
   }
 
   function renderEffects(ctx) {
+    const ps = (window.PixelArt && window.PixelArt.PIXEL_SCALE) || 2;
+    ctx.imageSmoothingEnabled = false;
+    // 1-2 frame crisp white pixel hit-flash crosses
+    for (let i = 0; i < state.hitFlashes.length; i++) {
+      const hf = state.hitFlashes[i];
+      const h = Math.round(hf.size / 2);
+      ctx.fillStyle = '#FFFBE6';
+      ctx.fillRect(hf.x - h, hf.y - ps, hf.size, ps * 2);
+      ctx.fillRect(hf.x - ps, hf.y - h, ps * 2, hf.size);
+    }
+    // Strictly 1x1 / 2x2 grid-snapped square pixel particles (hue-shifted selective backing)
     for (let i = 0; i < state.particles.length; i++) {
       const pt = state.particles[i];
-      const alpha = Math.max(0, Math.min(1, pt.life / pt.maxLife));
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#0B0C18';
-      ctx.fillRect(Math.round(pt.x - pt.size / 2) - 1, Math.round(pt.y - pt.size / 2) - 1, pt.size + 2, pt.size + 2);
-      ctx.fillStyle = pt.color;
-      ctx.fillRect(Math.round(pt.x - pt.size / 2), Math.round(pt.y - pt.size / 2), pt.size, pt.size);
-      ctx.restore();
+      const pxX = Math.round(pt.x / ps) * ps;
+      const pxY = Math.round(pt.y / ps) * ps;
+      ctx.fillStyle = pt.outline || '#1B1936';
+      ctx.fillRect(pxX - ps, pxY - ps, pt.size + ps * 2, pt.size + ps * 2);
+      ctx.fillStyle = pt.life > pt.maxLife * 0.82 ? '#FFFBE6' : pt.color;
+      ctx.fillRect(pxX, pxY, pt.size, pt.size);
     }
     for (let i = 0; i < state.popups.length; i++) {
       const pp = state.popups[i];
-      const alpha = Math.max(0, Math.min(1, pp.life / pp.maxLife));
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      drawPixelText(ctx, pp.text, pp.x, pp.y, 18, pp.color, 'center', '#0B0C18');
-      ctx.restore();
+      drawPixelText(ctx, pp.text, Math.round(pp.x), Math.round(pp.y), 18, pp.color, 'center', '#121024');
     }
   }
 
@@ -2402,28 +2480,30 @@
       const ctx = cv.getContext('2d');
       if (ctx) {
         ctx.save();
+        ctx.imageSmoothingEnabled = false;
         ctx.scale(canvasMetrics.dpr, canvasMetrics.dpr);
-        // Letterbox background
-        ctx.fillStyle = '#0B0C18';
+        // Letterbox background (hue-shifted deep slate)
+        ctx.fillStyle = '#121024';
         ctx.fillRect(0, 0, canvasMetrics.w, canvasMetrics.h);
 
         let sx = 0;
         let sy = 0;
         if (state.shakePower > 0.2) {
-          sx = (Math.random() - 0.5) * 2 * state.shakePower;
-          sy = (Math.random() - 0.5) * 2 * state.shakePower;
+          sx = Math.round((Math.random() - 0.5) * 2 * state.shakePower);
+          sy = Math.round((Math.random() - 0.5) * 2 * state.shakePower);
         }
 
-        ctx.translate(canvasMetrics.ox + sx * canvasMetrics.scale, canvasMetrics.oy + sy * canvasMetrics.scale);
+        ctx.translate(Math.round(canvasMetrics.ox + sx * canvasMetrics.scale), Math.round(canvasMetrics.oy + sy * canvasMetrics.scale));
         ctx.scale(canvasMetrics.scale, canvasMetrics.scale);
+        ctx.imageSmoothingEnabled = false;
 
         // Clip logical 360x640
         ctx.beginPath();
         ctx.rect(0, 0, LOGICAL_W, LOGICAL_H);
         ctx.clip();
 
-        // Default playfield bg
-        ctx.fillStyle = '#121324';
+        // Default playfield bg (hue-shifted slate)
+        ctx.fillStyle = '#1B1936';
         ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
         if (state.activeInstance && typeof state.activeInstance.render === 'function') {
@@ -2862,6 +2942,7 @@
 
   // Public LemonBox API
   window.LemonBox = {
+    pixelArt: window.PixelArt || null,
     avatars: AVATARS,
     drawAvatar: drawAvatar,
     drawPixelBox: drawPixelBox,
@@ -2916,6 +2997,7 @@
   };
 
   function init() {
+    ensureAvatarsBaked();
     cacheDom();
     renderAvatarToCanvas(dom.logoLemonCanvas, 0);
     updateAudioButtons();

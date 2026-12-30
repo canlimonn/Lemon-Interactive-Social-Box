@@ -105,10 +105,155 @@
     }
   };
 
-  // Safe LemonBox UI wrappers
+  // Safe LemonBox UI & PixelArt wrappers (with crisp inline pixel-staircase fallbacks)
+  function paEnforceCrisp(ctx) {
+    if (window.PixelArt && typeof window.PixelArt.enforceCrisp === 'function') {
+      window.PixelArt.enforceCrisp(ctx);
+      return;
+    }
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  function paFillCircle(ctx, cx, cy, r, fillCol, outlineCol, rimHighlightCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillPixelCircle === 'function') {
+      window.PixelArt.fillPixelCircle(ctx, Math.round(cx), Math.round(cy), Math.round(r), fillCol, outlineCol, rimHighlightCol);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(1, Math.round(r / s));
+    var r2 = gr * gr + Math.floor(gr * 0.45);
+    var innerR = Math.max(0, gr - 1);
+    var innerR2 = innerR * innerR + Math.floor(innerR * 0.35);
+    for (var dy = -gr; dy <= gr; dy++) {
+      var dy2 = dy * dy;
+      var maxDx = Math.floor(Math.sqrt(Math.max(0, r2 - dy2)));
+      if (!outlineCol && !rimHighlightCol) {
+        ctx.fillStyle = fillCol;
+        ctx.fillRect((gx - maxDx) * s, (gy + dy) * s, (maxDx * 2 + 1) * s, s);
+      } else {
+        for (var dx = -maxDx; dx <= maxDx; dx++) {
+          var d2 = dx * dx + dy2;
+          var isEdge = d2 > innerR2 || dx === -maxDx || dx === maxDx || dy === -gr || dy === gr;
+          ctx.fillStyle = (outlineCol && isEdge) ? outlineCol : fillCol;
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function paStrokeCircle(ctx, cx, cy, r, col, thicknessPx) {
+    if (window.PixelArt && typeof window.PixelArt.strokePixelCircle === 'function') {
+      window.PixelArt.strokePixelCircle(ctx, Math.round(cx), Math.round(cy), Math.round(r), col, thicknessPx);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(1, Math.round(r / s));
+    var tc = Math.max(1, Math.round((thicknessPx || s) / s));
+    var outerR = gr + (tc - 1) * 0.5;
+    var innerR = Math.max(0, gr - (tc + 1) * 0.5);
+    var outer2 = (outerR + 0.35) * (outerR + 0.35);
+    var inner2 = Math.max(0, innerR - 0.15) * Math.max(0, innerR - 0.15);
+    var bound = Math.ceil(outerR);
+    ctx.fillStyle = col;
+    for (var dy = -bound; dy <= bound; dy++) {
+      var dy2 = dy * dy;
+      for (var dx = -bound; dx <= bound; dx++) {
+        var d2 = dx * dx + dy2;
+        if (d2 <= outer2 && d2 >= inner2) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function paDrawArc(ctx, cx, cy, r, startAng, endAng, col, thicknessPx) {
+    if (window.PixelArt && typeof window.PixelArt.drawPixelArc === 'function') {
+      window.PixelArt.drawPixelArc(ctx, Math.round(cx), Math.round(cy), Math.round(r), startAng, endAng, col, thicknessPx);
+      return;
+    }
+    var s = 2;
+    var steps = Math.max(10, Math.ceil((Math.abs(endAng - startAng) * Math.max(8, r)) / s));
+    var thick = Math.max(s, Math.round((thicknessPx || s) / s) * s);
+    var half = Math.floor(thick / 2);
+    ctx.fillStyle = col;
+    var prevX = -99999;
+    var prevY = -99999;
+    for (var i = 0; i <= steps; i++) {
+      var a = startAng + (endAng - startAng) * (i / steps);
+      var pxX = Math.round((cx + Math.cos(a) * r) / s) * s;
+      var pxY = Math.round((cy + Math.sin(a) * r) / s) * s;
+      if (pxX !== prevX || pxY !== prevY) {
+        ctx.fillRect(pxX - half, pxY - half, thick, thick);
+        prevX = pxX;
+        prevY = pxY;
+      }
+    }
+  }
+
+  function paDrawContactShadow(ctx, cx, cy, rx, ry) {
+    if (window.PixelArt && typeof window.PixelArt.drawContactShadow === 'function') {
+      window.PixelArt.drawContactShadow(ctx, Math.round(cx), Math.round(cy), Math.round(rx), Math.round(ry));
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(1, Math.round(rx / s));
+    var gry = Math.max(1, Math.round(ry / s));
+    ctx.fillStyle = '#16112E';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
+    }
+  }
+
+  function paFillDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillDitherBand === 'function') {
+      window.PixelArt.fillDitherBand(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), topCol, botCol);
+      return;
+    }
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, Math.round(rh * 0.5));
+    ctx.fillStyle = botCol;
+    ctx.fillRect(rx, ry + Math.round(rh * 0.5), rw, rh - Math.round(rh * 0.5));
+  }
+
+  function paFillDitherRadial(ctx, cx, cy, r, col, density) {
+    if (window.PixelArt && typeof window.PixelArt.fillDitherRadial === 'function') {
+      window.PixelArt.fillDitherRadial(ctx, Math.round(cx), Math.round(cy), Math.round(r), col, density);
+      return;
+    }
+    var s = 4;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(2, Math.round(r / s));
+    ctx.fillStyle = col;
+    for (var dy = -gr; dy <= gr; dy++) {
+      for (var dx = -gr; dx <= gr; dx++) {
+        if (((dx + dy) & 1) === 0 && (dx * dx + dy * dy) <= gr * gr) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, 2, 2);
+        }
+      }
+    }
+  }
+
   function drawBox(ctx, x, y, w, h, fill, border, thickness) {
     if (window.LemonBox && typeof window.LemonBox.drawPixelBox === 'function') {
-      window.LemonBox.drawPixelBox(ctx, x, y, w, h, fill, border, thickness);
+      window.LemonBox.drawPixelBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, thickness);
+      return;
+    }
+    if (window.PixelArt && typeof window.PixelArt.drawNotchedBox === 'function') {
+      window.PixelArt.drawNotchedBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, '#121024');
       return;
     }
     var rx = Math.round(x);
@@ -862,13 +1007,9 @@
         drawText(ctx, 'KAPIYA N\u0130\u015eAN AL \u2022 YILDIZ = +25', CORE_CX, REACTOR_Y + 17, 9, COL_MUTED, 'center', '#080A14');
       }
 
-      // Outer reference glow ring
+      // Outer reference pixel ring
       ctx.save();
-      ctx.strokeStyle = '#1C2245';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(CORE_CX, CORE_CY, R_GATE + 10, 0, TWO_PI);
-      ctx.stroke();
+      paStrokeCircle(ctx, CORE_CX, CORE_CY, R_GATE + 10, '#1C2245', 2);
 
       // Orbit dashed track (R_ORBIT = 82)
       var dotCount = 36;
@@ -890,26 +1031,12 @@
       var barrierOuter = barrierFlash > 0 ? '#FF7799' : COL_RED;
       var barrierInner = barrierFlash > 0 ? '#FF3366' : '#4C1B45';
 
-      // Dark indigo-crimson backing ring for closed barrier
-      ctx.strokeStyle = barrierInner;
-      ctx.lineWidth = 14;
-      ctx.lineCap = 'butt';
-      ctx.beginPath();
-      ctx.arc(CORE_CX, CORE_CY, R_GATE, gateEnd, gateStart + TWO_PI);
-      ctx.stroke();
+      // Dark indigo-crimson backing ring for closed barrier (stepped pixel arc)
+      paDrawArc(ctx, CORE_CX, CORE_CY, R_GATE, gateEnd, gateStart + TWO_PI, barrierInner, 14);
 
-      // Bright crimson pixel rim
-      ctx.strokeStyle = barrierOuter;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(CORE_CX, CORE_CY, R_GATE + 5, gateEnd, gateStart + TWO_PI);
-      ctx.stroke();
-
-      ctx.strokeStyle = '#992255';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(CORE_CX, CORE_CY, R_GATE - 5, gateEnd, gateStart + TWO_PI);
-      ctx.stroke();
+      // Bright crimson pixel outer & inner rims
+      paDrawArc(ctx, CORE_CX, CORE_CY, R_GATE + 5, gateEnd, gateStart + TWO_PI, barrierOuter, 4);
+      paDrawArc(ctx, CORE_CX, CORE_CY, R_GATE - 5, gateEnd, gateStart + TWO_PI, '#992255', 2);
 
       // Hazard pixel studs along the closed barrier
       var barrierSpan = TWO_PI - halfGateRad * 2;
@@ -922,30 +1049,18 @@
         ctx.fillRect(bx - 2, by - 2, 4, 4);
       }
 
-      // --- Open Gate Aperture Glow ---
+      // --- Open Gate Aperture Glow (stepped pixel arc) ---
       var gateGlowAlpha = 0.24 + 0.14 * Math.sin(elapsed * 8) + gateRelocateFlash * 0.6;
       ctx.save();
       ctx.globalAlpha = clamp(gateGlowAlpha, 0.18, 0.9);
-      ctx.strokeStyle = COL_MINT;
-      ctx.lineWidth = 14;
-      ctx.beginPath();
-      ctx.arc(CORE_CX, CORE_CY, R_GATE, gateStart, gateEnd);
-      ctx.stroke();
+      paDrawArc(ctx, CORE_CX, CORE_CY, R_GATE, gateStart, gateEnd, COL_MINT, 14);
       ctx.restore();
 
       // Crisp mint threshold arc
-      ctx.strokeStyle = COL_MINT;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(CORE_CX, CORE_CY, R_GATE, gateStart, gateEnd);
-      ctx.stroke();
+      paDrawArc(ctx, CORE_CX, CORE_CY, R_GATE, gateStart, gateEnd, COL_MINT, 4);
 
       // Gold bullseye sweet-spot arc (±11°)
-      ctx.strokeStyle = COL_GOLD;
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.arc(CORE_CX, CORE_CY, R_GATE, gateAngle - centerHalfRad, gateAngle + centerHalfRad);
-      ctx.stroke();
+      paDrawArc(ctx, CORE_CX, CORE_CY, R_GATE, gateAngle - centerHalfRad, gateAngle + centerHalfRad, COL_GOLD, 6);
 
       // Gate edge neon pylons
       var postAngles = [gateStart, gateEnd];
@@ -962,8 +1077,8 @@
       }
 
       // Gold Center Star right in the middle of the gate
-      var starX = CORE_CX + Math.cos(gateAngle) * R_GATE;
-      var starY = CORE_CY + Math.sin(gateAngle) * R_GATE;
+      var starX = Math.round(CORE_CX + Math.cos(gateAngle) * R_GATE);
+      var starY = Math.round(CORE_CY + Math.sin(gateAngle) * R_GATE);
       var starScale = 7 + (Math.sin(elapsed * 9) > 0 ? 1 : 0);
       drawPixelStar(ctx, starX, starY, starScale, COL_GOLD, '#5A3A00');
 
@@ -972,16 +1087,13 @@
       var streak = localStat ? localStat.streak : 0;
       var coreColor = streak >= 5 ? COL_GOLD : (streak >= 2 ? COL_MINT : COL_CYAN);
 
-      // Outer core housing
-      ctx.fillStyle = '#182144';
-      ctx.beginPath();
-      ctx.arc(CORE_CX, CORE_CY, 30 + pulseExtra * 0.4, 0, TWO_PI);
-      ctx.fill();
-      ctx.strokeStyle = coreColor;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(CORE_CX, CORE_CY, 28, 0, TWO_PI);
-      ctx.stroke();
+      // Stepped contact shadow & dithered core energy halo
+      paDrawContactShadow(ctx, CORE_CX, CORE_CY + 4, 34, 30);
+      paFillDitherRadial(ctx, CORE_CX, CORE_CY, Math.round(42 + pulseExtra), coreColor, 0.24);
+
+      // Outer core housing (pixel circle with top-left rim light)
+      paFillCircle(ctx, CORE_CX, CORE_CY, Math.round(30 + pulseExtra * 0.4), '#182144', '#2B3766', '#465899');
+      paStrokeCircle(ctx, CORE_CX, CORE_CY, 28, coreColor, 3);
 
       // Inner spinning energy ring inside core
       var coreTicks = 8;
@@ -993,17 +1105,14 @@
         ctx.fillRect(ctxX - 2, ctxY - 2, 4, 4);
       }
 
-      // Inner dark center disc
-      ctx.fillStyle = '#0B0F24';
-      ctx.beginPath();
-      ctx.arc(CORE_CX, CORE_CY, 16, 0, TWO_PI);
-      ctx.fill();
+      // Inner dark center disc (hue-shifted deep indigo, zero pure black)
+      paFillCircle(ctx, CORE_CX, CORE_CY, 16, '#121024', '#26315E', null);
 
       // Core readout: rotation arrow or active streak
       if (streak >= 2) {
-        drawText(ctx, 'x' + streak, CORE_CX, CORE_CY + 1, 12, coreColor, 'center', '#080A14');
+        drawText(ctx, 'x' + streak, CORE_CX, CORE_CY + 1, 12, coreColor, 'center', '#121024');
       } else {
-        drawText(ctx, orbitDir > 0 ? '\u21bb' : '\u21ba', CORE_CX, CORE_CY + 1, 15, coreColor, 'center', '#080A14');
+        drawText(ctx, orbitDir > 0 ? '\u21bb' : '\u21ba', CORE_CX, CORE_CY + 1, 15, coreColor, 'center', '#121024');
       }
 
       // --- Orbit Trail ---
@@ -1019,8 +1128,8 @@
       // --- Aiming Sightline & Neon Capsule ---
       var curAngle = (capsuleState === 'orbit' || capsuleState === 'respawn') ? capsuleAngle : launchAngle;
       var curRadius = (capsuleState === 'orbit' || capsuleState === 'respawn') ? R_ORBIT : launchRadius;
-      var capX = CORE_CX + Math.cos(curAngle) * curRadius;
-      var capY = CORE_CY + Math.sin(curAngle) * curRadius;
+      var capX = Math.round(CORE_CX + Math.cos(curAngle) * curRadius);
+      var capY = Math.round(CORE_CY + Math.sin(curAngle) * curRadius);
 
       var alignDiff = absAngleDiffDeg(curAngle, gateAngle);
       var isAlignedCenter = alignDiff <= CENTER_HALF_DEG;
@@ -1046,13 +1155,18 @@
         var blink = Math.floor(elapsed * 24) % 2 === 0;
         ctx.save();
         ctx.globalAlpha = blink ? 0.65 : 0.25;
-        ctx.strokeStyle = COL_RED;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(Math.round(capX - 9), Math.round(capY - 9), 18, 18);
+        ctx.fillStyle = COL_RED;
+        var rxG = capX - 9;
+        var ryG = capY - 9;
+        ctx.fillRect(rxG, ryG, 18, 2);
+        ctx.fillRect(rxG, ryG + 16, 18, 2);
+        ctx.fillRect(rxG, ryG, 2, 18);
+        ctx.fillRect(rxG + 16, ryG, 2, 18);
         ctx.restore();
       } else {
+        paDrawContactShadow(ctx, capX, capY + 5, 10, 6);
         ctx.save();
-        ctx.translate(Math.round(capX), Math.round(capY));
+        ctx.translate(capX, capY);
         ctx.rotate(curAngle);
 
         var podColor = COL_CYAN;
@@ -1066,14 +1180,14 @@
           podColor = COL_MINT;
         }
 
-        // Glow halo
+        // Crisp pixel glow halo
         ctx.fillStyle = podColor;
         ctx.globalAlpha = 0.28 + spawnFlash * 0.7;
         ctx.fillRect(-11, -11, 22, 22);
         ctx.globalAlpha = 1;
 
         // 32-bit pixel rocket capsule pointing radially outward (+X)
-        ctx.fillStyle = '#0B1024';
+        ctx.fillStyle = '#121024';
         ctx.fillRect(-9, -8, 19, 16);
         ctx.fillStyle = podColor;
         ctx.fillRect(-7, -6, 14, 12);
@@ -1089,18 +1203,14 @@
         ctx.restore();
       }
 
-      // Shock rings inside reactor
+      // Shock rings inside reactor (stepped pixel rings)
       for (var ri = 0; ri < shockRings.length; ri++) {
         var rg = shockRings[ri];
         var prog = clamp(rg.t / rg.duration, 0, 1);
-        var rad = rg.startR + (rg.endR - rg.startR) * prog;
+        var rad = Math.round(rg.startR + (rg.endR - rg.startR) * prog);
         ctx.save();
         ctx.globalAlpha = 1 - prog;
-        ctx.strokeStyle = rg.color;
-        ctx.lineWidth = rg.lineW;
-        ctx.beginPath();
-        ctx.arc(rg.x, rg.y, rad, 0, TWO_PI);
-        ctx.stroke();
+        paStrokeCircle(ctx, Math.round(rg.x), Math.round(rg.y), rad, rg.color, rg.lineW);
         ctx.restore();
       }
 
@@ -1273,10 +1383,12 @@
 
     function render(ctx) {
       if (destroyed) return;
+      paEnforceCrisp(ctx);
 
-      // Full canvas deep indigo background
+      // Full canvas deep indigo background with compact Bayer dither transition band
       ctx.fillStyle = COL_BG;
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      paFillDitherBand(ctx, 0, LOGICAL_H - 36, LOGICAL_W, 36, COL_BG, '#171533');
 
       // Subtle horizontal scanline accents
       ctx.fillStyle = '#12152A';

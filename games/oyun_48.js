@@ -122,15 +122,158 @@
     }
   ];
 
-  // Safe helpers for LemonBox global functions
+  // Safe helpers for LemonBox & PixelArt global functions
   function getLB() {
     return (typeof window !== 'undefined' && window.LemonBox) ? window.LemonBox : {};
+  }
+
+  function getPA() {
+    return (typeof window !== 'undefined' && window.PixelArt) ? window.PixelArt : null;
+  }
+
+  function pxFillCircle(ctx, cx, cy, r, fillCol, outlineCol, rimCol) {
+    var PA = getPA();
+    var rx = Math.round(cx);
+    var ry = Math.round(cy);
+    var rr = Math.max(1, Math.round(r));
+    if (PA && typeof PA.fillPixelCircle === 'function') {
+      PA.fillPixelCircle(ctx, rx, ry, rr, fillCol, outlineCol, rimCol);
+      return;
+    }
+    var s = 2;
+    var gr = Math.max(1, Math.round(rr / s));
+    var r2 = gr * gr + Math.floor(gr * 0.4);
+    var gx = Math.round(rx / s);
+    var gy = Math.round(ry / s);
+    ctx.fillStyle = fillCol || '#FFE45E';
+    for (var dy = -gr; dy <= gr; dy++) {
+      var mx = Math.floor(Math.sqrt(Math.max(0, r2 - dy * dy)));
+      ctx.fillRect((gx - mx) * s, (gy + dy) * s, (mx * 2 + 1) * s, s);
+    }
+  }
+
+  function pxStrokeCircle(ctx, cx, cy, r, col, thick) {
+    var PA = getPA();
+    var rx = Math.round(cx);
+    var ry = Math.round(cy);
+    var rr = Math.max(1, Math.round(r));
+    var t = Math.max(2, Math.round(thick || 2));
+    if (PA && typeof PA.strokePixelCircle === 'function') {
+      PA.strokePixelCircle(ctx, rx, ry, rr, col, t);
+      return;
+    }
+    var s = 2;
+    var steps = Math.max(16, Math.round((Math.PI * 2 * rr) / s));
+    var half = Math.floor(t / 2);
+    ctx.fillStyle = col || '#FFE600';
+    for (var i = 0; i < steps; i++) {
+      var a = (Math.PI * 2 * i) / steps;
+      var pxX = Math.round((rx + Math.cos(a) * rr) / s) * s;
+      var pxY = Math.round((ry + Math.sin(a) * rr) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, t, t);
+    }
+  }
+
+  function pxArc(ctx, cx, cy, r, startAng, endAng, col, thick) {
+    var PA = getPA();
+    var rx = Math.round(cx);
+    var ry = Math.round(cy);
+    var rr = Math.max(1, Math.round(r));
+    var t = Math.max(2, Math.round(thick || 2));
+    if (PA && typeof PA.drawPixelArc === 'function') {
+      PA.drawPixelArc(ctx, rx, ry, rr, startAng, endAng, col, t);
+      return;
+    }
+    var s = 2;
+    var steps = Math.max(6, Math.ceil((Math.abs(endAng - startAng) * rr) / s));
+    var half = Math.floor(t / 2);
+    ctx.fillStyle = col || '#FFE600';
+    for (var i = 0; i <= steps; i++) {
+      var a = startAng + (endAng - startAng) * (i / steps);
+      var pxX = Math.round((rx + Math.cos(a) * rr) / s) * s;
+      var pxY = Math.round((ry + Math.sin(a) * rr) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, t, t);
+    }
+  }
+
+  function pxLine(ctx, x0, y0, x1, y1, col, thick) {
+    var PA = getPA();
+    var rx0 = Math.round(x0);
+    var ry0 = Math.round(y0);
+    var rx1 = Math.round(x1);
+    var ry1 = Math.round(y1);
+    var t = Math.max(2, Math.round(thick || 2));
+    if (PA && typeof PA.drawPixelLine === 'function') {
+      PA.drawPixelLine(ctx, rx0, ry0, rx1, ry1, col, t);
+      return;
+    }
+    var s = 2;
+    var dx = rx1 - rx0;
+    var dy = ry1 - ry0;
+    var steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / s));
+    var half = Math.floor(t / 2);
+    ctx.fillStyle = col || '#FFE600';
+    for (var i = 0; i <= steps; i++) {
+      var f = i / steps;
+      var pxX = Math.round((rx0 + dx * f) / s) * s;
+      var pxY = Math.round((ry0 + dy * f) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, t, t);
+    }
+  }
+
+  function pxDitherRadial(ctx, cx, cy, r, col, density) {
+    var PA = getPA();
+    var rx = Math.round(cx);
+    var ry = Math.round(cy);
+    var rr = Math.max(2, Math.round(r));
+    if (PA && typeof PA.fillDitherRadial === 'function') {
+      PA.fillDitherRadial(ctx, rx, ry, rr, col, density);
+      return;
+    }
+    var s = 2;
+    var gr = Math.max(1, Math.round(rr / s));
+    var gx = Math.round(rx / s);
+    var gy = Math.round(ry / s);
+    ctx.fillStyle = col || '#FFE600';
+    for (var dy = -gr; dy <= gr; dy++) {
+      for (var dx = -gr; dx <= gr; dx++) {
+        var d = Math.sqrt(dx * dx + dy * dy) / gr;
+        if (d < 0.55 || (d < 0.95 && ((dx + dy) & 1) === 0)) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxContactShadow(ctx, cx, cy, rx, ry) {
+    var PA = getPA();
+    if (PA && typeof PA.drawContactShadow === 'function') {
+      PA.drawContactShadow(ctx, Math.round(cx), Math.round(cy), Math.round(rx), Math.round(ry));
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(2, Math.round(rx / s));
+    var gry = Math.max(1, Math.round(ry / s));
+    ctx.fillStyle = '#16112E';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
+    }
   }
 
   function drawBox(ctx, x, y, w, h, fill, border, shadow) {
     var LB = getLB();
     if (typeof LB.drawPixelBox === 'function') {
       LB.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
+      return;
+    }
+    var PA = getPA();
+    if (PA && typeof PA.drawNotchedBox === 'function') {
+      PA.drawNotchedBox(ctx, x, y, w, h, fill, border, shadow);
       return;
     }
     var rx = Math.round(x);
@@ -952,9 +1095,52 @@
         drawText(ctx, lp.score + ' P', 286, BANNER_Y + 42, 13, '#F4F6FF', 'center', '#090A14');
       }
 
+      // Pre-baked Bayer radial-dithered projector canvases
+      var screenNormalCache = null;
+      var screenFlashCache = null;
+
+      function paintProjectorBackdrop(c, ox, oy, isFlash) {
+        var cx = Math.round(ox + (RIG_X - SCREEN_X));
+        var cy = Math.round(oy + 148);
+        if (isFlash) {
+          c.fillStyle = '#FFD000';
+          c.fillRect(ox, oy, SCREEN_W, SCREEN_H);
+          pxDitherRadial(c, cx, cy, 194, '#FFF59D', 1.15);
+          pxFillCircle(c, cx, cy - 2, 112, '#FFF59D', null, null);
+          pxDitherRadial(c, cx, cy - 2, 118, '#FFFBE6', 1.0);
+          pxFillCircle(c, cx, cy - 3, 58, '#FFFBE6', null, null);
+        } else {
+          c.fillStyle = '#CFA022';
+          c.fillRect(ox, oy, SCREEN_W, SCREEN_H);
+          pxDitherRadial(c, cx, cy, 194, '#FFE45E', 1.15);
+          pxFillCircle(c, cx, cy - 2, 112, '#FFE45E', null, null);
+          pxDitherRadial(c, cx, cy - 2, 122, '#FFF8BE', 0.92);
+          pxFillCircle(c, cx, cy - 3, 56, '#FFF8BE', null, null);
+          pxDitherRadial(c, cx, cy - 3, 52, '#FFFBE6', 0.55);
+        }
+      }
+
+      function getProjectorCache(isFlash) {
+        if (isFlash && screenFlashCache) return screenFlashCache;
+        if (!isFlash && screenNormalCache) return screenNormalCache;
+        if (typeof document === 'undefined' || !document.createElement) return null;
+        var cv = document.createElement('canvas');
+        cv.width = SCREEN_W;
+        cv.height = SCREEN_H;
+        var c = cv.getContext('2d');
+        if (!c) return null;
+        c.imageSmoothingEnabled = false;
+        var PA = getPA();
+        if (PA && typeof PA.enforceCrisp === 'function') PA.enforceCrisp(c);
+        paintProjectorBackdrop(c, 0, 0, isFlash);
+        if (isFlash) screenFlashCache = cv;
+        else screenNormalCache = cv;
+        return cv;
+      }
+
       function drawTheaterStage(ctx) {
         // Outer stage container
-        drawBox(ctx, STAGE_X, STAGE_Y, STAGE_W, STAGE_H, '#120D22', '#4D2B63', '#060710');
+        drawBox(ctx, STAGE_X, STAGE_Y, STAGE_W, STAGE_H, '#120D22', '#4D2B63', '#121024');
 
         // Clip strictly inside stage playfield
         ctx.save();
@@ -996,22 +1182,13 @@
         ctx.fillStyle = goldenFlashTimer > 0 ? '#FFFFFF' : '#FFE600';
         ctx.fillRect(SCREEN_X - 1, SCREEN_Y - 1, SCREEN_W + 2, SCREEN_H + 2);
 
-        // Illuminated projector canvas gradient
-        var grad = ctx.createRadialGradient(
-          RIG_X, SCREEN_Y + 145, 22,
-          RIG_X, SCREEN_Y + 150, 200
-        );
-        if (goldenFlashTimer > 0) {
-          grad.addColorStop(0, '#FFFFFF');
-          grad.addColorStop(0.45, '#FFF59D');
-          grad.addColorStop(1, '#FFD000');
+        // Illuminated Bayer-dithered pixel projector backdrop
+        var projCache = getProjectorCache(goldenFlashTimer > 0);
+        if (projCache) {
+          ctx.drawImage(projCache, SCREEN_X, SCREEN_Y);
         } else {
-          grad.addColorStop(0, '#FFF8BE');
-          grad.addColorStop(0.55, '#FFE45E');
-          grad.addColorStop(1, '#CFA022');
+          paintProjectorBackdrop(ctx, SCREEN_X, SCREEN_Y, goldenFlashTimer > 0);
         }
-        ctx.fillStyle = grad;
-        ctx.fillRect(SCREEN_X, SCREEN_Y, SCREEN_W, SCREEN_H);
 
         // Subtle pixel projector scanlines & corner vignette strips
         ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
@@ -1054,6 +1231,7 @@
         ctx.fillRect(SCREEN_X, SCREEN_Y + SCREEN_H - 14, SCREEN_W, 14);
         ctx.fillStyle = '#63326B';
         ctx.fillRect(SCREEN_X, SCREEN_Y + SCREEN_H - 14, SCREEN_W, 3);
+        pxContactShadow(ctx, RIG_X, SCREEN_Y + SCREEN_H - 8, 30, 4);
 
         // Footlight bulbs along stage floor
         for (var fx = 52; fx <= 308; fx += 32) {
@@ -1124,25 +1302,31 @@
           outlineDash: 'rgba(54, 30, 96, 0.42)'
         });
 
-        // Draw target tip guide rings so player can clearly read exact target positions
+        // Draw target tip pixel guide rings so player can clearly read exact target positions (zero ctx.arc)
         for (var t = 0; t < 3; t++) {
           var tTip = jointTip(t, pose.angles[t]);
+          var ttx = Math.round(tTip.x);
+          var tty = Math.round(tTip.y);
           var matched = details.joints[t] >= 0.90;
-          var pulse = Math.sin(animTime * 5 + t * 1.4) * 2;
+          var pulse = Math.round(Math.sin(animTime * 5 + t * 1.4) * 2);
+          var ringRad = 14 + pulse;
 
           ctx.save();
-          ctx.strokeStyle = matched ? '#FFE600' : JOINT_COLORS[t];
-          ctx.globalAlpha = matched ? 0.92 : 0.62;
-          ctx.lineWidth = matched ? 3 : 2;
-          ctx.setLineDash(matched ? [] : [4, 3]);
-          ctx.beginPath();
-          ctx.arc(Math.round(tTip.x), Math.round(tTip.y), 14 + pulse, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
+          ctx.globalAlpha = matched ? 0.94 : 0.72;
+          if (matched) {
+            pxStrokeCircle(ctx, ttx, tty, ringRad, '#FFE600', 4);
+          } else {
+            var segs = 8;
+            var segStep = (Math.PI * 2) / segs;
+            for (var sg = 0; sg < segs; sg++) {
+              var sa0 = sg * segStep + animTime * 0.6;
+              pxArc(ctx, ttx, tty, ringRad, sa0, sa0 + segStep * 0.52, JOINT_COLORS[t], 2);
+            }
+          }
 
           // Small target dot inside ghost ring
           ctx.fillStyle = matched ? '#FFE600' : JOINT_COLORS[t];
-          ctx.fillRect(Math.round(tTip.x) - 3, Math.round(tTip.y) - 3, 6, 6);
+          ctx.fillRect(ttx - 3, tty - 3, 6, 6);
           ctx.restore();
         }
 
@@ -1178,26 +1362,20 @@
           ctx.fillRect(pv.x - 2, pv.y - 2, 3, 3);
         }
 
-        // 5) Active drag guide arc for the currently dragged joint
+        // 5) Active drag guide pixel arc for the currently dragged joint
         if (activeJoint >= 0 && activeJoint <= 2) {
           var aj = activeJoint;
-          var ap = PIVOTS[aj];
           var ar = LIMB_LEN[aj];
           ctx.save();
-          ctx.strokeStyle = JOINT_COLORS[aj];
-          ctx.globalAlpha = 0.55;
-          ctx.lineWidth = 3;
-          ctx.setLineDash([5, 5]);
-          ctx.beginPath();
-          var steps = 18;
-          for (var s = 0; s <= steps; s++) {
-            var a = ANGLE_MIN[aj] + (ANGLE_MAX[aj] - ANGLE_MIN[aj]) * (s / steps);
-            var pt = jointTip(aj, a, ar);
-            if (s === 0) ctx.moveTo(pt.x, pt.y);
-            else ctx.lineTo(pt.x, pt.y);
+          ctx.globalAlpha = 0.62;
+          var steps = 16;
+          for (var s = 0; s < steps; s += 2) {
+            var a0 = ANGLE_MIN[aj] + (ANGLE_MAX[aj] - ANGLE_MIN[aj]) * (s / steps);
+            var a1 = ANGLE_MIN[aj] + (ANGLE_MAX[aj] - ANGLE_MIN[aj]) * (Math.min(steps, s + 1) / steps);
+            var pt0 = jointTip(aj, a0, ar);
+            var pt1 = jointTip(aj, a1, ar);
+            pxLine(ctx, pt0.x, pt0.y, pt1.x, pt1.y, JOINT_COLORS[aj], 2);
           }
-          ctx.stroke();
-          ctx.setLineDash([]);
           ctx.restore();
         }
 
@@ -1212,22 +1390,14 @@
           var darkCol = JOINT_DARK[j];
           var r = isActive ? HANDLE_VISUAL_R + 3 : HANDLE_VISUAL_R;
 
-          // Subtle theater control string from handle down/out
+          // Subtle pixel theater control string from pivot to handle
           ctx.save();
-          ctx.strokeStyle = 'rgba(20, 14, 38, 0.35)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(PIVOTS[j].x, PIVOTS[j].y);
-          ctx.lineTo(tx, ty);
-          ctx.stroke();
+          pxLine(ctx, PIVOTS[j].x, PIVOTS[j].y, tx, ty, 'rgba(20, 14, 38, 0.35)', 2);
 
-          // Pulsing outer neon halo
-          var haloR = r + 5 + Math.sin(animTime * 6 + j) * 2;
-          ctx.fillStyle = isLockedJoint ? '#FFE600' : col;
-          ctx.globalAlpha = isActive ? 0.45 : 0.28;
-          ctx.beginPath();
-          ctx.arc(tx, ty, haloR, 0, Math.PI * 2);
-          ctx.fill();
+          // Pulsing outer Bayer-dithered neon halo (zero ctx.arc)
+          var haloR = Math.round(r + 6 + Math.sin(animTime * 6 + j) * 2);
+          ctx.globalAlpha = isActive ? 0.65 : 0.45;
+          pxDitherRadial(ctx, tx, ty, haloR, isLockedJoint ? '#FFE600' : col, isActive ? 0.72 : 0.52);
           ctx.globalAlpha = 1;
 
           // Crisp pixel-styled octagonal touch medallion
@@ -1552,9 +1722,11 @@
           if (!ctx) return;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
+          var PA = getPA();
+          if (PA && typeof PA.enforceCrisp === 'function') PA.enforceCrisp(ctx);
 
           // Deep neon midnight backdrop
-          ctx.fillStyle = '#0B0C18';
+          ctx.fillStyle = '#121024';
           ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
           drawTopBanner(ctx);

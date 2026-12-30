@@ -224,9 +224,21 @@
 
   // ==================== SAFE RENDERING WRAPPERS ====================
 
+  var FALLBACK_BAYER4 = [
+    [0, 8, 2, 10],
+    [12, 4, 14, 6],
+    [3, 11, 1, 9],
+    [15, 7, 13, 5]
+  ];
+
   function getBoxHelper() {
     if (window.LemonBox && typeof window.LemonBox.drawPixelBox === 'function') {
       return window.LemonBox.drawPixelBox;
+    }
+    if (window.PixelArt && typeof window.PixelArt.drawNotchedBox === 'function') {
+      return function (ctx, x, y, w, h, fill, border, shadow) {
+        window.PixelArt.drawNotchedBox(ctx, x, y, w, h, fill, border, shadow);
+      };
     }
     return function (ctx, x, y, w, h, fill, border, shadow) {
       var rx = Math.round(x);
@@ -239,9 +251,116 @@
       }
       ctx.fillStyle = border || '#3A4478';
       ctx.fillRect(rx, ry, rw, rh);
-      ctx.fillStyle = fill || '#1B1E38';
+      ctx.fillStyle = fill || '#1B1936';
       ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
     };
+  }
+
+  function pxDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillDitherBand === 'function') {
+      window.PixelArt.fillDitherBand(ctx, x, y, w, h, topCol, botCol);
+      return;
+    }
+    var s = 2;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, rh);
+    var cols = Math.ceil(rw / s);
+    var rows = Math.ceil(rh / s);
+    ctx.fillStyle = botCol;
+    for (var r = 0; r < rows; r++) {
+      var thr = Math.floor((rows <= 1 ? 0.5 : r / (rows - 1)) * 16);
+      if (thr <= 0) continue;
+      if (thr >= 16) {
+        ctx.fillRect(rx, ry + r * s, rw, s);
+        continue;
+      }
+      var bRow = FALLBACK_BAYER4[r & 3];
+      for (var c = 0; c < cols; c++) {
+        if (bRow[c & 3] < thr) {
+          ctx.fillRect(rx + c * s, ry + r * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxDitherRadial(ctx, cx, cy, r, col, density) {
+    if (window.PixelArt && typeof window.PixelArt.fillDitherRadial === 'function') {
+      window.PixelArt.fillDitherRadial(ctx, cx, cy, r, col, density);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(2, Math.round(r / s));
+    var dens = density === undefined ? 0.3 : density;
+    ctx.fillStyle = col;
+    for (var dy = -gr; dy <= gr; dy++) {
+      var bRow = FALLBACK_BAYER4[(gy + dy) & 3];
+      for (var dx = -gr; dx <= gr; dx++) {
+        var dist = Math.sqrt(dx * dx + dy * dy) / gr;
+        if (dist >= 1) continue;
+        if (bRow[(gx + dx) & 3] < Math.floor((1 - dist) * dens * 16)) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxContactShadow(ctx, cx, cy, rx, ry) {
+    if (window.PixelArt && typeof window.PixelArt.drawContactShadow === 'function') {
+      window.PixelArt.drawContactShadow(ctx, cx, cy, rx, ry);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(1, Math.round(rx / s));
+    var gry = Math.max(1, Math.round(ry / s));
+    ctx.fillStyle = '#16112E';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
+    }
+  }
+
+  function pxStrokeCircle(ctx, cx, cy, r, col, thicknessPx) {
+    if (window.PixelArt && typeof window.PixelArt.strokePixelCircle === 'function') {
+      window.PixelArt.strokePixelCircle(ctx, cx, cy, r, col, thicknessPx);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(1, Math.round(r / s));
+    var t = Math.max(1, Math.round((thicknessPx || s) / s));
+    var outer2 = (gr + t * 0.5) * (gr + t * 0.5);
+    var innerR = Math.max(0, gr - t * 0.5);
+    var inner2 = innerR * innerR;
+    var bound = Math.ceil(gr + t * 0.5);
+    ctx.fillStyle = col;
+    for (var dy = -bound; dy <= bound; dy++) {
+      for (var dx = -bound; dx <= bound; dx++) {
+        var d2 = dx * dx + dy * dy;
+        if (d2 <= outer2 && d2 >= inner2) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxTileTexture(ctx, x, y, w, h, tileName, fallbackCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillTileTexture === 'function') {
+      window.PixelArt.fillTileTexture(ctx, x, y, w, h, tileName);
+      return;
+    }
+    ctx.fillStyle = fallbackCol || '#121024';
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
   function getTextHelper() {
@@ -267,20 +386,21 @@
   function drawSpriteGrid(ctx, sprite, x, y, pixelScale, overridePalette) {
     var rows = sprite.rows;
     var pal = overridePalette || sprite.palette;
+    var bx = Math.round(x);
+    var by = Math.round(y);
     for (var r = 0; r < rows.length; r++) {
       var row = rows[r];
+      var py0 = by + Math.round(r * pixelScale);
+      var ph = Math.max(1, Math.round((r + 1) * pixelScale) - Math.round(r * pixelScale));
       for (var c = 0; c < row.length; c++) {
         var ch = row.charAt(c);
         if (ch === '.' || !ch) continue;
         var col = pal[ch];
         if (!col) continue;
+        var px0 = bx + Math.round(c * pixelScale);
+        var pw = Math.max(1, Math.round((c + 1) * pixelScale) - Math.round(c * pixelScale));
         ctx.fillStyle = col;
-        ctx.fillRect(
-          Math.floor(x + c * pixelScale),
-          Math.floor(y + r * pixelScale),
-          Math.ceil(pixelScale + 0.15),
-          Math.ceil(pixelScale + 0.15)
-        );
+        ctx.fillRect(px0, py0, pw, ph);
       }
     }
   }
@@ -538,6 +658,7 @@
 
     // Core Anti-Stuck Target Finder: player is NEVER without a legal move
     function getValidTargets(slotIdx) {
+      if (!cells || cells.length < CELL_COUNT) return { targets: [], mode: 'normal' };
       var owned = [];
       for (var i = 0; i < CELL_COUNT; i++) {
         if (cells[i] && cells[i].owner === slotIdx) owned.push(i);
@@ -1563,20 +1684,17 @@
     // ==================== RENDERING ====================
 
     function renderBackground(ctx) {
-      var grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-      grad.addColorStop(0, '#121324');
-      grad.addColorStop(0.5, '#161A34');
-      grad.addColorStop(1, '#101222');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      var halfH = Math.round(LOGICAL_H / 2);
+      pxDitherBand(ctx, 0, 0, LOGICAL_W, halfH, '#121024', '#1B1936');
+      pxDitherBand(ctx, 0, halfH, LOGICAL_W, LOGICAL_H - halfH, '#1B1936', '#121024');
 
       // Subtle tactical neon grid lines
       ctx.fillStyle = 'rgba(0, 255, 157, 0.035)';
       for (var gx = 0; gx < LOGICAL_W; gx += 20) {
-        ctx.fillRect(gx, 0, 1, LOGICAL_H);
+        ctx.fillRect(gx, 0, 2, LOGICAL_H);
       }
       for (var gy = 0; gy < LOGICAL_H; gy += 20) {
-        ctx.fillRect(0, gy, LOGICAL_W, 1);
+        ctx.fillRect(0, gy, LOGICAL_W, 2);
       }
 
       // Drifting 32-bit cyber dust pixels
@@ -1585,7 +1703,7 @@
         var alpha = 0.18 + 0.32 * (0.5 + 0.5 * Math.sin(animTime * 3.2 + st.phase));
         ctx.globalAlpha = alpha;
         ctx.fillStyle = st.color;
-        ctx.fillRect(Math.floor(st.x), Math.floor(st.y), st.size, st.size);
+        ctx.fillRect(Math.round(st.x), Math.round(st.y), st.size, st.size);
       }
       ctx.globalAlpha = 1;
     }
@@ -1627,11 +1745,13 @@
       var barY = TOP_Y + 26;
       var barW = 112;
       var barH = 16;
-      ctx.fillStyle = '#0B0D1C';
+      ctx.fillStyle = '#121024';
       ctx.fillRect(barX, barY, barW, barH);
-      ctx.strokeStyle = '#3B467A';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, barH - 1);
+      ctx.fillStyle = '#3B467A';
+      ctx.fillRect(barX, barY, barW, 1);
+      ctx.fillRect(barX, barY + barH - 1, barW, 1);
+      ctx.fillRect(barX, barY, 1, barH);
+      ctx.fillRect(barX + barW - 1, barY, 1, barH);
 
       var ratio = phase === PHASE_PICK
         ? clamp(turnTimer / TURN_DURATION, 0, 1)
@@ -1697,20 +1817,36 @@
     }
 
     function drawDashedPixelBorder(ctx, x, y, w, h, color, dashOffset) {
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      if (typeof ctx.setLineDash === 'function') {
-        ctx.setLineDash([6, 4]);
-        ctx.lineDashOffset = -dashOffset;
+      var rx = Math.round(x);
+      var ry = Math.round(y);
+      var rw = Math.round(w);
+      var rh = Math.round(h);
+      var step = 10;
+      var dash = 6;
+      var off = Math.round(dashOffset) % step;
+      ctx.fillStyle = color;
+      for (var tx = -off; tx < rw; tx += step) {
+        var sx0 = Math.max(0, tx);
+        var sx1 = Math.min(rw, tx + dash);
+        if (sx1 > sx0) {
+          ctx.fillRect(rx + sx0, ry, sx1 - sx0, 2);
+          ctx.fillRect(rx + rw - sx1, ry + rh - 2, sx1 - sx0, 2);
+        }
       }
-      ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-      ctx.restore();
+      for (var ty = -off; ty < rh; ty += step) {
+        var sy0 = Math.max(0, ty);
+        var sy1 = Math.min(rh, ty + dash);
+        if (sy1 > sy0) {
+          ctx.fillRect(rx + rw - 2, ry + sy0, 2, sy1 - sy0);
+          ctx.fillRect(rx, ry + rh - sy1, 2, sy1 - sy0);
+        }
+      }
     }
 
     function renderGrid(ctx) {
       // Recessed neon board frame (x:11..349, y:85..443)
-      drawBox(ctx, 11, 85, 338, 358, '#101326', '#2C3666', '#070812');
+      drawBox(ctx, 11, 85, 338, 358, '#121024', '#2C3666', '#121024');
+      pxTileTexture(ctx, 13, 87, 334, 354, 'stone', '#121024');
 
       // Subtle neon corner accents on board frame
       ctx.fillStyle = '#00FF9D';
@@ -1798,10 +1934,9 @@
           ctx.fillRect(cx + CELL_W - 8, cy + CELL_H - 7, 4, 3);
 
           if (cell.isHQ) {
-            // HQ Crown emblem + glowing pulse
-            var hqGlow = 0.2 + 0.16 * Math.sin(animTime * 4.5 + cell.pulsePhase);
-            ctx.fillStyle = hexToRgba(ownerCol, hqGlow);
-            ctx.fillRect(cx + 5, cy + 8, CELL_W - 10, CELL_H - 16);
+            // HQ Crown emblem + glowing Bayer radial dither aura & contact shadow
+            pxDitherRadial(ctx, Math.round(cx + CELL_W / 2), Math.round(cy + 26), 24, ownerCol, 0.24);
+            pxContactShadow(ctx, Math.round(cx + CELL_W / 2), Math.round(cy + 38), 16, 4);
             drawSpriteGrid(ctx, SPRITE_HQ_CROWN, cx + 14, cy + 12, 3);
             drawText(
               ctx,
@@ -1835,29 +1970,29 @@
 
         // 2. Bonus Icons on empty cells (Energy Core +20 / Crystal +15)
         if (cell.owner === -1 && cell.bonus === BONUS_ENERGY) {
-          var ePulse = 0.14 + 0.12 * Math.sin(animTime * 6 + cell.pulsePhase);
-          ctx.fillStyle = 'rgba(255, 230, 0, ' + ePulse.toFixed(3) + ')';
-          ctx.fillRect(cx + 4, cy + 4, CELL_W - 8, CELL_H - 8);
+          var eDens = 0.18 + 0.10 * Math.sin(animTime * 6 + cell.pulsePhase);
+          pxDitherRadial(ctx, Math.round(cx + CELL_W / 2), Math.round(cy + 24), 22, '#FFE600', eDens);
+          pxContactShadow(ctx, Math.round(cx + CELL_W / 2), Math.round(cy + 39), 13, 4);
           var bobE = Math.round(Math.sin(animTime * 5 + cell.pulsePhase) * 1.5);
           drawSpriteGrid(ctx, SPRITE_ENERGY, cx + 18, cy + 8 + bobE, 2.5);
           // +20 pill badge
-          ctx.fillStyle = '#090A14';
+          ctx.fillStyle = '#121024';
           ctx.fillRect(cx + 12, cy + 44, 38, 15);
           ctx.fillStyle = '#FFE600';
           ctx.fillRect(cx + 13, cy + 45, 36, 13);
-          drawText(ctx, '+20', cx + CELL_W / 2, cy + 52, 9.5, '#090A14', 'center', null);
+          drawText(ctx, '+20', cx + CELL_W / 2, cy + 52, 9.5, '#121024', 'center', null);
         } else if (cell.owner === -1 && cell.bonus === BONUS_CRYSTAL) {
-          var cPulse = 0.14 + 0.12 * Math.sin(animTime * 5 + cell.pulsePhase);
-          ctx.fillStyle = 'rgba(0, 240, 255, ' + cPulse.toFixed(3) + ')';
-          ctx.fillRect(cx + 4, cy + 4, CELL_W - 8, CELL_H - 8);
+          var cDens = 0.18 + 0.10 * Math.sin(animTime * 5 + cell.pulsePhase);
+          pxDitherRadial(ctx, Math.round(cx + CELL_W / 2), Math.round(cy + 24), 22, '#00F0FF', cDens);
+          pxContactShadow(ctx, Math.round(cx + CELL_W / 2), Math.round(cy + 39), 13, 4);
           var bobC = Math.round(Math.sin(animTime * 4.5 + cell.pulsePhase) * 1.5);
           drawSpriteGrid(ctx, SPRITE_CRYSTAL, cx + 17, cy + 9 + bobC, 2.5);
           // +15 pill badge
-          ctx.fillStyle = '#090A14';
+          ctx.fillStyle = '#121024';
           ctx.fillRect(cx + 12, cy + 44, 38, 15);
           ctx.fillStyle = '#00F0FF';
           ctx.fillRect(cx + 13, cy + 45, 36, 13);
-          drawText(ctx, '+15', cx + CELL_W / 2, cy + 52, 9.5, '#090A14', 'center', null);
+          drawText(ctx, '+15', cx + CELL_W / 2, cy + 52, 9.5, '#121024', 'center', null);
         }
 
         // 3. Valid Target Dashed Neon Highlight (for local player)
@@ -2096,12 +2231,11 @@
         // Row 2 (y:534..564): Player Avatar + Lock Indicator Badge
         var avSize = 30;
         var avX = Math.round(midX - avSize / 2) - 5;
-        var avY = cy + 22;
-        ctx.fillStyle = '#0B0D1A';
+        var avY = Math.round(cy + 22);
+        ctx.fillStyle = pColor;
         ctx.fillRect(avX - 2, avY - 2, avSize + 4, avSize + 4);
-        ctx.strokeStyle = pColor;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(avX - 1.5, avY - 1.5, avSize + 3, avSize + 3);
+        ctx.fillStyle = '#121024';
+        ctx.fillRect(avX - 1, avY - 1, avSize + 2, avSize + 2);
         if (typeof api.drawAvatar === 'function') {
           api.drawAvatar(ctx, pl.avatarId, avX, avY, avSize);
         }
@@ -2147,20 +2281,13 @@
     }
 
     function renderEffects(ctx) {
-      // Expanding pixel shock rings
+      // Expanding stepped pixel shock rings
       for (var r = 0; r < rings.length; r++) {
         var ring = rings[r];
         var alpha = clamp(ring.life / ring.maxLife, 0, 1);
         ctx.save();
         ctx.globalAlpha = alpha * 0.85;
-        ctx.strokeStyle = ring.color;
-        ctx.lineWidth = ring.thickness;
-        ctx.strokeRect(
-          Math.round(ring.x - ring.r),
-          Math.round(ring.y - ring.r),
-          Math.round(ring.r * 2),
-          Math.round(ring.r * 2)
-        );
+        pxStrokeCircle(ctx, Math.round(ring.x), Math.round(ring.y), Math.round(ring.r), ring.color, ring.thickness);
         ctx.restore();
       }
 
@@ -2170,13 +2297,17 @@
         var spA = clamp(sp.life / sp.maxLife, 0, 1);
         ctx.globalAlpha = spA;
         ctx.fillStyle = sp.color;
-        ctx.fillRect(Math.floor(sp.x), Math.floor(sp.y), sp.size, sp.size);
+        ctx.fillRect(Math.round(sp.x), Math.round(sp.y), sp.size, sp.size);
       }
       ctx.globalAlpha = 1;
     }
 
     function render(ctx) {
       if (destroyed) return;
+      ctx.imageSmoothingEnabled = false;
+      if (window.PixelArt && typeof window.PixelArt.enforceCrisp === 'function') {
+        window.PixelArt.enforceCrisp(ctx);
+      }
       renderBackground(ctx);
       renderTopBand(ctx);
       renderGrid(ctx);

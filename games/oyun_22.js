@@ -72,13 +72,13 @@
   var CATCH_WARDEN_PTS = 18;
   var CATCH_SHADOW_PENALTY = -5;
 
-  // Palette (32-bit Modern Pixel Art)
-  var COL_BG = '#0B0C18';
-  var COL_PANEL = '#121324';
-  var COL_PANEL_ALT = '#1B1E38';
-  var COL_ROOF_A = '#13162A';
-  var COL_ROOF_B = '#171B33';
-  var COL_ROOF_LINE = '#0E1020';
+  // Palette (32-bit Modern Pixel Art - Hue-Shifted Indigo/Slate)
+  var COL_BG = '#121024';
+  var COL_PANEL = '#16142D';
+  var COL_PANEL_ALT = '#1B1936';
+  var COL_ROOF_A = '#16152E';
+  var COL_ROOF_B = '#1B1A38';
+  var COL_ROOF_LINE = '#121024';
   var COL_PARAPET = '#29325A';
   var COL_PARAPET_HI = '#42508A';
   var COL_BORDER = '#344070';
@@ -90,7 +90,7 @@
   var COL_ORANGE = '#FF9933';
   var COL_WHITE = '#F4F6FF';
   var COL_MUTED = '#8A98C7';
-  var COL_SHADOW = '#060710';
+  var COL_SHADOW = '#121024';
 
   // Bot difficulty tuning
   var WARDEN_BOT_CFG = {
@@ -151,18 +151,190 @@
     { x: 64, y: 296 }
   ];
 
-  // Safe helpers for window.LemonBox
-  function drawBox(ctx, x, y, w, h, fill, border, shadow) {
-    var LB = window.LemonBox;
-    if (LB && typeof LB.drawPixelBox === 'function') {
-      LB.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
+  // Safe helpers for window.PixelArt & window.LemonBox (with pixel-staircase fallbacks)
+  function getPixelScale() {
+    return (window.PixelArt && window.PixelArt.PIXEL_SCALE) ? window.PixelArt.PIXEL_SCALE : 2;
+  }
+
+  function pxFillCircle(ctx, cx, cy, r, fillCol, outlineCol, rimHighlightCol) {
+    var PA = window.PixelArt;
+    if (PA && typeof PA.fillPixelCircle === 'function') {
+      PA.fillPixelCircle(ctx, cx, cy, r, fillCol, outlineCol, rimHighlightCol);
+      return;
+    }
+    var s = getPixelScale();
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(1, Math.round(r / s));
+    var r2 = gr * gr + Math.floor(gr * 0.45);
+    ctx.fillStyle = fillCol || COL_CYAN;
+    for (var dy = -gr; dy <= gr; dy++) {
+      var maxDx = Math.floor(Math.sqrt(Math.max(0, r2 - dy * dy)));
+      ctx.fillRect((gx - maxDx) * s, (gy + dy) * s, (maxDx * 2 + 1) * s, s);
+    }
+    if (outlineCol) {
+      pxStrokeCircle(ctx, cx, cy, r, outlineCol, s);
+    }
+  }
+
+  function pxStrokeCircle(ctx, cx, cy, r, col, thicknessPx) {
+    var PA = window.PixelArt;
+    if (PA && typeof PA.strokePixelCircle === 'function') {
+      PA.strokePixelCircle(ctx, cx, cy, r, col, thicknessPx);
+      return;
+    }
+    var s = getPixelScale();
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(1, Math.round(r / s));
+    var tCells = Math.max(1, Math.round((thicknessPx || s) / s));
+    var out2 = (gr + (tCells - 1) * 0.5 + 0.35) * (gr + (tCells - 1) * 0.5 + 0.35);
+    var inR = Math.max(0, gr - (tCells + 1) * 0.5 - 0.15);
+    var in2 = inR * inR;
+    var b = Math.ceil(gr + tCells);
+    ctx.fillStyle = col || COL_CYAN;
+    for (var dy = -b; dy <= b; dy++) {
+      for (var dx = -b; dx <= b; dx++) {
+        var d2 = dx * dx + dy * dy;
+        if (d2 <= out2 && d2 >= in2) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxDrawContactShadow(ctx, cx, cy, rx, ry) {
+    var PA = window.PixelArt;
+    if (PA && typeof PA.drawContactShadow === 'function') {
+      PA.drawContactShadow(ctx, cx, cy, rx, ry);
+      return;
+    }
+    var s = getPixelScale();
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(1, Math.round((rx || 12) / s));
+    var gry = Math.max(1, Math.round((ry || 5) / s));
+    ctx.fillStyle = '#1B1936';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
+    }
+  }
+
+  function pxDrawArc(ctx, cx, cy, r, startAng, endAng, col, thicknessPx) {
+    var PA = window.PixelArt;
+    if (PA && typeof PA.drawPixelArc === 'function') {
+      PA.drawPixelArc(ctx, cx, cy, r, startAng, endAng, col, thicknessPx);
+      return;
+    }
+    var s = getPixelScale();
+    var steps = Math.max(10, Math.ceil((Math.abs(endAng - startAng) * Math.max(8, r)) / s));
+    var thick = Math.max(s, Math.round((thicknessPx || s) / s) * s);
+    var half = Math.floor(thick / 2);
+    ctx.fillStyle = col || COL_CYAN;
+    for (var i = 0; i <= steps; i++) {
+      var a = startAng + (endAng - startAng) * (i / steps);
+      var pxX = Math.round((cx + Math.cos(a) * r) / s) * s;
+      var pxY = Math.round((cy + Math.sin(a) * r) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, thick, thick);
+    }
+  }
+
+  function pxDrawLine(ctx, x0, y0, x1, y1, col, thicknessPx) {
+    var PA = window.PixelArt;
+    if (PA && typeof PA.drawPixelLine === 'function') {
+      PA.drawPixelLine(ctx, x0, y0, x1, y1, col, thicknessPx);
+      return;
+    }
+    var s = getPixelScale();
+    var gx0 = Math.round(x0 / s);
+    var gy0 = Math.round(y0 / s);
+    var gx1 = Math.round(x1 / s);
+    var gy1 = Math.round(y1 / s);
+    var dx = Math.abs(gx1 - gx0);
+    var dy = Math.abs(gy1 - gy0);
+    var sx = gx0 < gx1 ? 1 : -1;
+    var sy = gy0 < gy1 ? 1 : -1;
+    var err = dx - dy;
+    var thick = Math.max(s, Math.round((thicknessPx || s) / s) * s);
+    var half = Math.floor((thick - s) / 2);
+    ctx.fillStyle = col || COL_WHITE;
+    for (var g = 0; g < 1000; g++) {
+      ctx.fillRect(gx0 * s - half, gy0 * s - half, thick, thick);
+      if (gx0 === gx1 && gy0 === gy1) break;
+      var e2 = err * 2;
+      if (e2 > -dy) { err -= dy; gx0 += sx; }
+      if (e2 < dx) { err += dx; gy0 += sy; }
+    }
+  }
+
+  function pxFillDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    var PA = window.PixelArt;
+    if (PA && typeof PA.fillDitherBand === 'function') {
+      PA.fillDitherBand(ctx, x, y, w, h, topCol, botCol);
       return;
     }
     var rx = Math.round(x);
     var ry = Math.round(y);
     var rw = Math.round(w);
     var rh = Math.round(h);
-    var bw = 3;
+    var halfH = Math.round(rh * 0.5);
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, halfH);
+    ctx.fillStyle = botCol;
+    ctx.fillRect(rx, ry + halfH, rw, rh - halfH);
+  }
+
+  function pxFillDitherRadial(ctx, cx, cy, r, col, density) {
+    var PA = window.PixelArt;
+    if (PA && typeof PA.fillDitherRadial === 'function') {
+      PA.fillDitherRadial(ctx, cx, cy, r, col, density);
+      return;
+    }
+    ctx.save();
+    ctx.globalAlpha = (ctx.globalAlpha || 1) * (density || 0.35);
+    pxFillCircle(ctx, cx, cy, r, col, null, null);
+    ctx.restore();
+  }
+
+  function pxFillTileTexture(ctx, x, y, w, h, tileName) {
+    var PA = window.PixelArt;
+    if (PA && typeof PA.fillTileTexture === 'function') {
+      PA.fillTileTexture(ctx, x, y, w, h, tileName);
+      return;
+    }
+    ctx.fillStyle = COL_ROOF_A;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  function pxDrawDashedCircle(ctx, cx, cy, r, col, thicknessPx, segCount) {
+    var count = segCount || 12;
+    var step = TWO_PI / count;
+    var arcLen = step * 0.55;
+    for (var i = 0; i < count; i++) {
+      var a0 = i * step;
+      pxDrawArc(ctx, cx, cy, r, a0, a0 + arcLen, col, thicknessPx);
+    }
+  }
+
+  function drawBox(ctx, x, y, w, h, fill, border, shadow) {
+    var PA = window.PixelArt;
+    if (PA && typeof PA.drawNotchedBox === 'function') {
+      PA.drawNotchedBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, shadow);
+      return;
+    }
+    var LB = window.LemonBox;
+    if (LB && typeof LB.drawPixelBox === 'function') {
+      LB.drawPixelBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, shadow);
+      return;
+    }
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    var bw = 2;
     ctx.save();
     if (shadow) {
       ctx.fillStyle = shadow;
@@ -176,9 +348,11 @@
   }
 
   function drawText(ctx, text, x, y, size, color, align, outline) {
+    var rx = Math.round(x);
+    var ry = Math.round(y);
     var LB = window.LemonBox;
     if (LB && typeof LB.drawPixelText === 'function') {
-      LB.drawPixelText(ctx, text, x, y, size, color, align, outline);
+      LB.drawPixelText(ctx, text, rx, ry, size, color, align, outline);
       return;
     }
     var px = Math.round(size || 14);
@@ -190,13 +364,13 @@
     if (outline) {
       var off = Math.max(2, Math.round(px * 0.12));
       ctx.fillStyle = outline;
-      ctx.fillText(str, x - off, y);
-      ctx.fillText(str, x + off, y);
-      ctx.fillText(str, x, y - off);
-      ctx.fillText(str, x, y + off);
+      ctx.fillText(str, rx - off, ry);
+      ctx.fillText(str, rx + off, ry);
+      ctx.fillText(str, rx, ry - off);
+      ctx.fillText(str, rx, ry + off);
     }
     ctx.fillStyle = color || COL_WHITE;
-    ctx.fillText(str, x, y);
+    ctx.fillText(str, rx, ry);
     ctx.restore();
   }
 
@@ -1361,18 +1535,15 @@
 
     function renderSkylineAndRoof(ctx) {
       // Outer playfield container
-      drawBox(ctx, FIELD_X, FIELD_Y, FIELD_W, FIELD_H, '#0C0E1E', COL_BORDER, COL_SHADOW);
+      drawBox(ctx, FIELD_X, FIELD_Y, FIELD_W, FIELD_H, '#121024', COL_BORDER, COL_SHADOW);
 
-      // Night sky strip (x:14..346, y:78..114)
-      ctx.fillStyle = '#090B1A';
-      ctx.fillRect(FIELD_X + 4, FIELD_Y + 4, FIELD_W - 8, 36);
-      ctx.fillStyle = '#111530';
-      ctx.fillRect(FIELD_X + 4, FIELD_Y + 24, FIELD_W - 8, 16);
+      // Night sky strip with 4x4 Bayer dithered horizon (x:14..346, y:78..114)
+      pxFillDitherBand(ctx, FIELD_X + 4, FIELD_Y + 4, FIELD_W - 8, 36, '#121024', '#1E224A');
 
       // Pixel moon (top-left of sky strip)
       ctx.fillStyle = '#FFEFA0';
       ctx.fillRect(30, 82, 8, 8);
-      ctx.fillStyle = '#090B1A';
+      ctx.fillStyle = '#121024';
       ctx.fillRect(34, 82, 4, 6);
 
       // Twinkling stars
@@ -1380,18 +1551,18 @@
         var st = stars[s];
         var alpha = 0.4 + 0.55 * Math.abs(Math.sin(elapsed * 2.2 + st.phase));
         ctx.fillStyle = 'rgba(244, 246, 255, ' + alpha.toFixed(2) + ')';
-        ctx.fillRect(st.x, st.y, st.size, st.size);
+        ctx.fillRect(Math.round(st.x), Math.round(st.y), st.size, st.size);
       }
 
       // Distant pixel skyline silhouettes
       for (var b = 0; b < buildings.length; b++) {
         var bld = buildings[b];
-        var by = ROOF_Y - bld.h;
+        var by = Math.round(ROOF_Y - bld.h);
         ctx.fillStyle = bld.color;
-        ctx.fillRect(bld.x, by, bld.w, bld.h);
+        ctx.fillRect(Math.round(bld.x), by, Math.round(bld.w), Math.round(bld.h));
         ctx.fillStyle = bld.winColor;
         for (var w = 0; w < bld.wins.length; w++) {
-          ctx.fillRect(bld.x + bld.wins[w].x, by + bld.wins[w].y, 2, 2);
+          ctx.fillRect(Math.round(bld.x + bld.wins[w].x), Math.round(by + bld.wins[w].y), 2, 2);
         }
       }
 
@@ -1402,15 +1573,18 @@
       ctx.fillRect(ROOF_X - 4, ROOF_Y - 4, ROOF_W + 8, 3);
       ctx.fillRect(ROOF_X - 4, ROOF_Y + ROOF_H + 1, ROOF_W + 8, 3);
 
-      // Rooftop slate tiled deck
+      // Rooftop baked stone tile texture + crisp 32px tactical slab seams
+      pxFillTileTexture(ctx, ROOF_X, ROOF_Y, ROOF_W, ROOF_H, 'stone');
       var tile = 32;
       for (var ty = ROOF_Y; ty < ROOF_Y + ROOF_H; ty += tile) {
         for (var tx = ROOF_X; tx < ROOF_X + ROOF_W; tx += tile) {
           var odd = (((tx - ROOF_X) / tile) + ((ty - ROOF_Y) / tile)) % 2 === 0;
           var tw = Math.min(tile, ROOF_X + ROOF_W - tx);
           var th = Math.min(tile, ROOF_Y + ROOF_H - ty);
-          ctx.fillStyle = odd ? COL_ROOF_A : COL_ROOF_B;
-          ctx.fillRect(tx, ty, tw, th);
+          if (odd) {
+            ctx.fillStyle = 'rgba(18, 16, 36, 0.24)';
+            ctx.fillRect(tx, ty, tw, th);
+          }
           ctx.fillStyle = COL_ROOF_LINE;
           ctx.fillRect(tx, ty, tw, 1);
           ctx.fillRect(tx, ty, 1, th);
@@ -1421,34 +1595,26 @@
       drawRoofProp(ctx, 46, 304, 28, 22);
       drawRoofProp(ctx, 286, 314, 28, 22);
 
-      // Center roof tactical junction & conduit cables leading to the 3 terminals
+      // Center roof tactical junction & pixel conduit cables leading to the 3 terminals
       var hubX = 180;
       var hubY = 296;
-      ctx.save();
       for (var ti = 0; ti < terminals.length; ti++) {
         var tm = terminals[ti];
         var isHacked = tm.activeHackers > 0 && tm.cooldown <= 0;
-        ctx.strokeStyle = isHacked ? tm.color : 'rgba(66, 80, 138, 0.35)';
-        ctx.lineWidth = isHacked ? 3 : 2;
-        ctx.beginPath();
-        ctx.moveTo(hubX, hubY);
-        ctx.lineTo(tm.x, hubY);
-        ctx.lineTo(tm.x, tm.y);
-        ctx.stroke();
+        var cableCol = isHacked ? tm.color : 'rgba(66, 80, 138, 0.42)';
+        var cableThick = isHacked ? 4 : 2;
+        pxDrawLine(ctx, hubX, hubY, tm.x, hubY, cableCol, cableThick);
+        pxDrawLine(ctx, tm.x, hubY, tm.x, tm.y, cableCol, cableThick);
       }
-      ctx.restore();
 
-      // Subtle rooftop center ring marking
+      // Subtle rooftop center pixel ring marking (Helipad H)
       ctx.save();
-      ctx.strokeStyle = 'rgba(138, 152, 199, 0.16)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(hubX, hubY, 24, 0, TWO_PI);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(138, 152, 199, 0.18)';
-      ctx.fillRect(hubX - 7, hubY - 9, 3, 18);
-      ctx.fillRect(hubX + 4, hubY - 9, 3, 18);
-      ctx.fillRect(hubX - 7, hubY - 1, 14, 3);
+      ctx.globalAlpha = 0.26;
+      pxStrokeCircle(ctx, hubX, hubY, 24, COL_MUTED, 2);
+      ctx.fillStyle = COL_MUTED;
+      ctx.fillRect(hubX - 8, hubY - 10, 4, 20);
+      ctx.fillRect(hubX + 4, hubY - 10, 4, 20);
+      ctx.fillRect(hubX - 8, hubY - 2, 16, 4);
       ctx.restore();
 
       // Caution corner stripes on parapet corners
@@ -1462,30 +1628,37 @@
       ctx.fillRect(ROOF_X + ROOF_W - 6, ROOF_Y + ROOF_H + 1, 10, 3);
       ctx.fillRect(ROOF_X + ROOF_W + 1, ROOF_Y + ROOF_H - 6, 3, 10);
 
-      // Rooftop projector turret at top center
+      // Rooftop projector turret at top center (pixel-stepped barrel, zero subpixel rotation)
       var aimAng = Math.atan2(spotY - TURRET_Y, spotX - TURRET_X);
-      ctx.save();
-      ctx.translate(TURRET_X, TURRET_Y);
+      var barrelX = Math.round(TURRET_X + Math.cos(aimAng) * 12);
+      var barrelY = Math.round(TURRET_Y + Math.sin(aimAng) * 12);
+      var lensX = Math.round(TURRET_X + Math.cos(aimAng) * 14);
+      var lensY = Math.round(TURRET_Y + Math.sin(aimAng) * 14);
+      ctx.fillStyle = '#121024';
+      ctx.fillRect(TURRET_X - 15, TURRET_Y - 7, 30, 16);
       ctx.fillStyle = '#202648';
-      ctx.fillRect(-14, -7, 28, 14);
+      ctx.fillRect(TURRET_X - 14, TURRET_Y - 6, 28, 12);
       ctx.fillStyle = '#4B5B9C';
-      ctx.fillRect(-12, -5, 24, 3);
-      ctx.rotate(aimAng);
-      ctx.fillStyle = '#364173';
-      ctx.fillRect(0, -5, 14, 10);
-      ctx.fillStyle = COL_YELLOW;
-      ctx.fillRect(11, -4, 4, 8);
-      ctx.restore();
+      ctx.fillRect(TURRET_X - 12, TURRET_Y - 4, 24, 3);
+      pxDrawLine(ctx, TURRET_X, TURRET_Y, barrelX, barrelY, '#364173', 8);
+      pxDrawLine(ctx, TURRET_X, TURRET_Y, barrelX, barrelY, '#5E6899', 4);
+      pxFillCircle(ctx, lensX, lensY, 4, COL_YELLOW, '#5C3824', '#FFF49C');
     }
 
     function drawRoofProp(ctx, x, y, w, h) {
-      ctx.fillStyle = '#0D1020';
-      ctx.fillRect(x, y, w, h);
+      var rx = Math.round(x);
+      var ry = Math.round(y);
+      var rw = Math.round(w);
+      var rh = Math.round(h);
+      ctx.fillStyle = '#121024';
+      ctx.fillRect(rx, ry, rw, rh);
       ctx.fillStyle = '#1E2444';
-      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
-      ctx.fillStyle = '#12162C';
-      for (var ly = y + 5; ly < y + h - 4; ly += 4) {
-        ctx.fillRect(x + 5, ly, w - 10, 2);
+      ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
+      ctx.fillStyle = '#2F335E';
+      ctx.fillRect(rx + 2, ry + 2, rw - 4, 2);
+      ctx.fillStyle = '#16142D';
+      for (var ly = ry + 6; ly < ry + rh - 4; ly += 4) {
+        ctx.fillRect(rx + 5, ly, rw - 10, 2);
       }
     }
 
@@ -1503,16 +1676,12 @@
         ctx.restore();
       }
 
-      // Expanding data alarm radar rings
+      // Expanding data alarm pixel radar rings
       for (var w = 0; w < alarmWaves.length; w++) {
         var aw = alarmWaves[w];
         ctx.save();
-        ctx.globalAlpha = aw.alpha * 0.75;
-        ctx.strokeStyle = aw.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(aw.x, aw.y, aw.r, 0, TWO_PI);
-        ctx.stroke();
+        ctx.globalAlpha = aw.alpha * 0.78;
+        pxStrokeCircle(ctx, Math.round(aw.x), Math.round(aw.y), Math.round(aw.r), aw.color, 2);
         ctx.restore();
       }
     }
@@ -1524,44 +1693,39 @@
         var isHacked = isReady && tm.activeHackers > 0;
         var pulse = 0.5 + 0.5 * Math.sin(elapsed * (isHacked ? 10 : 3.2) + i);
 
-        // Capture zone circle
+        // Capture zone Bayer-dithered disc + dashed pixel ring
         ctx.save();
-        ctx.beginPath();
-        ctx.arc(tm.x, tm.y, TERMINAL_ZONE_R, 0, TWO_PI);
         if (!isReady) {
-          ctx.fillStyle = 'rgba(138, 152, 199, 0.06)';
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(138, 152, 199, 0.28)';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([4, 4]);
-          ctx.stroke();
+          ctx.globalAlpha = 0.22;
+          pxFillDitherRadial(ctx, tm.x, tm.y, TERMINAL_ZONE_R, COL_MUTED, 0.28);
+          ctx.globalAlpha = 0.36;
+          pxDrawDashedCircle(ctx, tm.x, tm.y, TERMINAL_ZONE_R, COL_MUTED, 2, 12);
         } else {
-          ctx.fillStyle = isHacked
-            ? 'rgba(0, 255, 157, ' + (0.14 + pulse * 0.1).toFixed(2) + ')'
-            : 'rgba(0, 240, 255, 0.07)';
-          ctx.fill();
-          ctx.strokeStyle = isHacked ? COL_YELLOW : tm.color;
-          ctx.lineWidth = isHacked ? 3 : 2;
+          ctx.globalAlpha = isHacked ? (0.30 + pulse * 0.14) : 0.18;
+          pxFillDitherRadial(ctx, tm.x, tm.y, TERMINAL_ZONE_R, isHacked ? COL_MINT : tm.color, isHacked ? 0.55 : 0.32);
           ctx.globalAlpha = isHacked ? 0.95 : (0.55 + pulse * 0.3);
-          ctx.setLineDash([6, 4]);
-          ctx.stroke();
+          pxDrawDashedCircle(ctx, tm.x, tm.y, TERMINAL_ZONE_R, isHacked ? COL_YELLOW : tm.color, isHacked ? 4 : 2, 12);
         }
         ctx.restore();
 
-        // Circular progress arc around capture zone
+        // Stepped pixel progress arc around capture zone
         if (isReady && tm.progress > 0.01) {
-          ctx.save();
-          ctx.strokeStyle = tm.color;
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.arc(tm.x, tm.y, TERMINAL_ZONE_R + 3, -Math.PI / 2, -Math.PI / 2 + TWO_PI * Math.min(1, tm.progress));
-          ctx.stroke();
-          ctx.restore();
+          pxDrawArc(
+            ctx,
+            tm.x,
+            tm.y,
+            TERMINAL_ZONE_R + 3,
+            -Math.PI / 2,
+            -Math.PI / 2 + TWO_PI * Math.min(1, tm.progress),
+            tm.color,
+            4
+          );
         }
 
         // Pixel server rack pedestal
         var sx = Math.round(tm.x - 11);
         var sy = Math.round(tm.y - 13);
+        pxDrawContactShadow(ctx, tm.x, tm.y + 12, 13, 4);
         ctx.fillStyle = COL_SHADOW;
         ctx.fillRect(sx + 2, sy + 4, 22, 24);
         ctx.fillStyle = isReady ? tm.color : '#4F5980';
@@ -1579,10 +1743,10 @@
 
         // Mini dish / antenna on top
         ctx.fillStyle = isReady ? COL_WHITE : COL_MUTED;
-        ctx.fillRect(tm.x - 1, sy - 5, 2, 5);
+        ctx.fillRect(Math.round(tm.x - 1), sy - 5, 2, 5);
         if (isReady) {
           ctx.fillStyle = isHacked ? COL_RED : tm.color;
-          ctx.fillRect(tm.x - 2, sy - 7, 4, 3);
+          ctx.fillRect(Math.round(tm.x - 2), sy - 7, 4, 3);
         }
 
         // Progress or Cooldown bar below server
@@ -1590,7 +1754,7 @@
         var barH = 6;
         var bx = Math.round(tm.x - barW / 2);
         var by = Math.round(tm.y + 15);
-        ctx.fillStyle = '#090B16';
+        ctx.fillStyle = '#121024';
         ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
         if (isReady) {
           ctx.fillStyle = '#1E2444';
@@ -1633,26 +1797,23 @@
       var localId = getLocalId();
       var localIsWarden = (localId === wardenId);
 
-      // Local Shadow destination marker & tether line
+      // Local Shadow destination marker & pixel dotted tether line
       if (!localIsWarden) {
         var la = actors[localId];
         if (la && la.hasTarget && la.freezeTimer <= 0) {
           ctx.save();
-          ctx.strokeStyle = 'rgba(0, 240, 255, 0.45)';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          ctx.moveTo(la.x, la.y);
-          ctx.lineTo(la.tx, la.ty);
-          ctx.stroke();
-          ctx.setLineDash([]);
+          var tdx = la.tx - la.x;
+          var tdy = la.ty - la.y;
+          var tDist = Math.sqrt(tdx * tdx + tdy * tdy);
+          var dotStep = 8;
+          ctx.fillStyle = 'rgba(0, 240, 255, 0.55)';
+          for (var dd = 8; dd < tDist - 6; dd += dotStep) {
+            var fracD = dd / tDist;
+            ctx.fillRect(Math.round(la.x + tdx * fracD) - 1, Math.round(la.y + tdy * fracD) - 1, 2, 2);
+          }
 
-          var mR = 6 + Math.sin(elapsed * 8) * 2;
-          ctx.strokeStyle = COL_CYAN;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(la.tx, la.ty, mR, 0, TWO_PI);
-          ctx.stroke();
+          var mR = Math.round(6 + Math.sin(elapsed * 8) * 2);
+          pxStrokeCircle(ctx, Math.round(la.tx), Math.round(la.ty), mR, COL_CYAN, 2);
           ctx.restore();
         }
       }
@@ -1680,71 +1841,63 @@
           alpha *= 0.6;
         }
 
+        var ax = Math.round(a.x);
+        var ay = Math.round(a.y);
+
         ctx.save();
         ctx.globalAlpha = alpha;
 
-        // Ground shadow
-        ctx.fillStyle = 'rgba(5, 6, 14, 0.7)';
-        ctx.beginPath();
-        ctx.ellipse(a.x, a.y + 10, 12, 5, 0, 0, TWO_PI);
-        ctx.fill();
+        // Stepped deep purple-navy pixel contact shadow
+        pxDrawContactShadow(ctx, ax, ay + 10, 12, 5);
 
-        // Outer cloak ring
+        // Outer pixel cloak disc & crisp ring
         var accentCol = a.freezeTimer > 0 ? COL_YELLOW : (isLocal ? COL_CYAN : (p.color || COL_PURPLE));
-        ctx.fillStyle = '#0D1022';
-        ctx.beginPath();
-        ctx.arc(a.x, a.y, SHADOW_RADIUS + 2, 0, TWO_PI);
-        ctx.fill();
-
-        ctx.strokeStyle = accentCol;
-        ctx.lineWidth = isLocal ? 3 : 2;
-        ctx.beginPath();
-        ctx.arc(a.x, a.y, SHADOW_RADIUS, 0, TWO_PI);
-        ctx.stroke();
+        pxFillCircle(ctx, ax, ay, SHADOW_RADIUS + 2, '#121024', accentCol, isLocal ? '#C7FFF9' : null);
+        if (isLocal) {
+          pxStrokeCircle(ctx, ax, ay, SHADOW_RADIUS, accentCol, 2);
+        }
 
         // Draw player avatar (strictly p.avatarId!)
         var avId = typeof p.avatarId === 'number' ? p.avatarId : i;
         if (api && typeof api.drawAvatar === 'function') {
-          api.drawAvatar(ctx, avId, Math.round(a.x - 10), Math.round(a.y - 10), 20);
+          api.drawAvatar(ctx, avId, ax - 10, ay - 10, 20);
         }
 
-        // Post-freeze escape shield ring
+        // Post-freeze escape shield pixel ring
         if (a.shieldTimer > 0) {
-          ctx.strokeStyle = COL_CYAN;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(a.x, a.y, SHADOW_RADIUS + 5, 0, TWO_PI);
-          ctx.stroke();
+          pxStrokeCircle(ctx, ax, ay, SHADOW_RADIUS + 5, COL_CYAN, 2);
         }
 
         // Frozen stun cage & countdown bar
         if (a.freezeTimer > 0) {
-          ctx.strokeStyle = COL_YELLOW;
-          ctx.lineWidth = 2;
-          ctx.strokeRect(Math.round(a.x - 15), Math.round(a.y - 15), 30, 30);
+          ctx.fillStyle = COL_YELLOW;
+          ctx.fillRect(ax - 15, ay - 15, 30, 2);
+          ctx.fillRect(ax - 15, ay + 13, 30, 2);
+          ctx.fillRect(ax - 15, ay - 15, 2, 30);
+          ctx.fillRect(ax + 13, ay - 15, 2, 30);
 
           // Corner stun pixels
           ctx.fillStyle = COL_RED;
-          ctx.fillRect(Math.round(a.x - 17), Math.round(a.y - 17), 4, 4);
-          ctx.fillRect(Math.round(a.x + 13), Math.round(a.y - 17), 4, 4);
-          ctx.fillRect(Math.round(a.x - 17), Math.round(a.y + 13), 4, 4);
-          ctx.fillRect(Math.round(a.x + 13), Math.round(a.y + 13), 4, 4);
+          ctx.fillRect(ax - 17, ay - 17, 4, 4);
+          ctx.fillRect(ax + 13, ay - 17, 4, 4);
+          ctx.fillRect(ax - 17, ay + 13, 4, 4);
+          ctx.fillRect(ax + 13, ay + 13, 4, 4);
 
           var fFrac = clamp(a.freezeTimer / FREEZE_DURATION, 0, 1);
           ctx.fillStyle = COL_SHADOW;
-          ctx.fillRect(Math.round(a.x - 16), Math.round(a.y - 24), 32, 6);
+          ctx.fillRect(ax - 16, ay - 24, 32, 6);
           ctx.fillStyle = COL_RED;
-          ctx.fillRect(Math.round(a.x - 15), Math.round(a.y - 23), Math.round(30 * fFrac), 4);
-          drawText(ctx, 'DONDU!', a.x, a.y - 31, 8, COL_YELLOW, 'center', COL_SHADOW);
+          ctx.fillRect(ax - 15, ay - 23, Math.round(30 * fFrac), 4);
+          drawText(ctx, 'DONDU!', ax, ay - 31, 8, COL_YELLOW, 'center', COL_SHADOW);
         } else if (isLocal) {
           // Crisp "SEN" indicator above local Shadow
           var bob = Math.round(Math.sin(elapsed * 6) * 2);
           ctx.fillStyle = COL_CYAN;
-          ctx.fillRect(Math.round(a.x - 3), Math.round(a.y - 22 + bob), 6, 3);
-          ctx.fillRect(Math.round(a.x - 1), Math.round(a.y - 19 + bob), 2, 2);
-          drawText(ctx, 'SEN', a.x, a.y - 29 + bob, 8, COL_CYAN, 'center', COL_SHADOW);
+          ctx.fillRect(ax - 3, ay - 22 + bob, 6, 3);
+          ctx.fillRect(ax - 1, ay - 19 + bob, 2, 2);
+          drawText(ctx, 'SEN', ax, ay - 29 + bob, 8, COL_CYAN, 'center', COL_SHADOW);
         } else if (a.hackingTermId >= 0 && (!localIsWarden || illuminated)) {
-          drawText(ctx, '+8/sn', a.x, a.y - 22, 8, COL_MINT, 'center', COL_SHADOW);
+          drawText(ctx, '+8/sn', ax, ay - 22, 8, COL_MINT, 'center', COL_SHADOW);
         }
 
         ctx.restore();
@@ -1752,61 +1905,95 @@
     }
 
     function renderSpotlight(ctx) {
-      var angle = Math.atan2(spotY - TURRET_Y, spotX - TURRET_X);
+      var sx = Math.round(spotX);
+      var sy = Math.round(spotY);
+      var angle = Math.atan2(sy - TURRET_Y, sx - TURRET_X);
       var perpX = -Math.sin(angle);
       var perpY = Math.cos(angle);
       var r = SPOTLIGHT_RADIUS;
       var flashHot = spotLockFlash > 0;
+      var ps = getPixelScale();
 
-      // Volumetric beam from turret to spotlight disc
+      // Pixel-stepped volumetric beam from turret to spotlight disc (zero gradient!)
+      var q0x = TURRET_X + perpX * 6;
+      var q0y = TURRET_Y + perpY * 6;
+      var q1x = sx + perpX * (r * 0.92);
+      var q1y = sy + perpY * (r * 0.92);
+      var q2x = sx - perpX * (r * 0.92);
+      var q2y = sy - perpY * (r * 0.92);
+      var q3x = TURRET_X - perpX * 6;
+      var q3y = TURRET_Y - perpY * 6;
+      var verts = [
+        { x: q0x, y: q0y },
+        { x: q1x, y: q1y },
+        { x: q2x, y: q2y },
+        { x: q3x, y: q3y }
+      ];
+      var minY = Math.floor(Math.min(q0y, q1y, q2y, q3y) / ps) * ps;
+      var maxY = Math.ceil(Math.max(q0y, q1y, q2y, q3y) / ps) * ps;
+      var spanY = Math.max(ps, maxY - minY);
+
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(TURRET_X + perpX * 6, TURRET_Y + perpY * 6);
-      ctx.lineTo(spotX + perpX * (r * 0.92), spotY + perpY * (r * 0.92));
-      ctx.lineTo(spotX - perpX * (r * 0.92), spotY - perpY * (r * 0.92));
-      ctx.lineTo(TURRET_X - perpX * 6, TURRET_Y - perpY * 6);
-      ctx.closePath();
-      var grad = ctx.createLinearGradient(TURRET_X, TURRET_Y, spotX, spotY);
-      grad.addColorStop(0, 'rgba(255, 230, 0, 0.24)');
-      grad.addColorStop(1, 'rgba(255, 230, 0, 0.09)');
-      ctx.fillStyle = grad;
-      ctx.fill();
+      ctx.fillStyle = COL_YELLOW;
+      for (var rowY = minY; rowY <= maxY; rowY += ps) {
+        var sampleY = rowY + ps * 0.5;
+        var minX = 99999;
+        var maxX = -99999;
+        for (var vi = 0; vi < 4; vi++) {
+          var vA = verts[vi];
+          var vB = verts[(vi + 1) & 3];
+          if ((sampleY >= vA.y && sampleY < vB.y) || (sampleY >= vB.y && sampleY < vA.y)) {
+            var ix = vA.x + ((sampleY - vA.y) * (vB.x - vA.x)) / (vB.y - vA.y);
+            if (ix < minX) minX = ix;
+            if (ix > maxX) maxX = ix;
+          }
+        }
+        if (maxX > minX) {
+          var snapL = Math.round(minX / ps) * ps;
+          var snapR = Math.round(maxX / ps) * ps;
+          if (snapR > snapL) {
+            var tBand = clamp((rowY - minY) / spanY, 0, 1);
+            // Stepped 4-tier retro fade with subtle alternating scanline dither
+            var rowOdd = ((rowY / ps) & 1) === 1;
+            var beamAlpha = tBand < 0.25 ? 0.21 : (tBand < 0.52 ? 0.16 : (tBand < 0.78 ? 0.12 : 0.08));
+            if (rowOdd) beamAlpha *= 0.78;
+            ctx.globalAlpha = beamAlpha;
+            ctx.fillRect(snapL, rowY, snapR - snapL, ps);
+          }
+        }
+      }
 
-      // Main spotlight circle glow
-      ctx.beginPath();
-      ctx.arc(spotX, spotY, r, 0, TWO_PI);
-      ctx.fillStyle = flashHot ? 'rgba(255, 190, 40, 0.34)' : 'rgba(255, 230, 0, 0.22)';
-      ctx.fill();
+      // Subtle pixel beam boundary rays
+      ctx.globalAlpha = 0.24;
+      pxDrawLine(ctx, q0x, q0y, q1x, q1y, COL_YELLOW, 2);
+      pxDrawLine(ctx, q3x, q3y, q2x, q2y, COL_YELLOW, 2);
 
-      // Inner bright core
-      ctx.beginPath();
-      ctx.arc(spotX, spotY, r * 0.62, 0, TWO_PI);
-      ctx.fillStyle = 'rgba(255, 250, 190, 0.14)';
-      ctx.fill();
+      // Main spotlight Bayer-dithered glow disc + base tint
+      ctx.globalAlpha = flashHot ? 0.24 : 0.14;
+      pxFillCircle(ctx, sx, sy, r, flashHot ? '#FFBE28' : COL_YELLOW, null, null);
+      ctx.globalAlpha = flashHot ? 0.36 : 0.24;
+      pxFillDitherRadial(ctx, sx, sy, r, flashHot ? '#FFBE28' : COL_YELLOW, 0.78);
 
-      // Crisp yellow outer ring
-      ctx.strokeStyle = flashHot ? COL_RED : COL_YELLOW;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(spotX, spotY, r, 0, TWO_PI);
-      ctx.stroke();
+      // Inner bright warm pixel core (4x4 Bayer radial dither)
+      ctx.globalAlpha = 0.24;
+      pxFillDitherRadial(ctx, sx, sy, Math.round(r * 0.64), '#FFFBE6', 0.85);
 
-      // Rotating pixel targeting brackets
-      ctx.translate(spotX, spotY);
-      ctx.rotate(elapsed * 1.4);
-      ctx.strokeStyle = flashHot ? COL_WHITE : COL_YELLOW;
-      ctx.lineWidth = 2;
+      // Crisp yellow/red outer pixel ring
+      ctx.globalAlpha = 1;
+      pxStrokeCircle(ctx, sx, sy, r, flashHot ? COL_RED : COL_YELLOW, flashHot ? 4 : 2);
+
+      // Rotating pixel targeting brackets (world-snapped pixel arcs)
+      var rot = elapsed * 1.4;
+      var bracketCol = flashHot ? COL_WHITE : COL_YELLOW;
       for (var q = 0; q < 4; q++) {
-        ctx.rotate(Math.PI / 2);
-        ctx.beginPath();
-        ctx.arc(0, 0, r - 6, -0.26, 0.26);
-        ctx.stroke();
+        var bAng = rot + q * (Math.PI / 2);
+        pxDrawArc(ctx, sx, sy, r - 6, bAng - 0.26, bAng + 0.26, bracketCol, 2);
       }
 
       // Center crosshair pip
       ctx.fillStyle = flashHot ? COL_RED : COL_YELLOW;
-      ctx.fillRect(-5, -1, 10, 2);
-      ctx.fillRect(-1, -5, 2, 10);
+      ctx.fillRect(sx - 5, sy - 1, 10, 2);
+      ctx.fillRect(sx - 1, sy - 5, 2, 10);
       ctx.restore();
     }
 
@@ -1945,13 +2132,14 @@
 
     function render(ctx) {
       if (destroyed) return;
+      ctx.imageSmoothingEnabled = false;
 
-      // Full canvas midnight backdrop
+      // Full canvas midnight indigo backdrop
       ctx.fillStyle = COL_BG;
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
       // Subtle retro horizontal scanlines
-      ctx.fillStyle = '#101225';
+      ctx.fillStyle = '#1B1936';
       for (var sy = 0; sy < LOGICAL_H; sy += 8) {
         ctx.fillRect(0, sy, LOGICAL_W, 2);
       }

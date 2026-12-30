@@ -1704,6 +1704,27 @@
     }
   }
 
+  var coverArtCache = {};
+
+  function getBakedCoverCanvas(numStr) {
+    var key = String(numStr || '01').padStart(2, '0');
+    if (window.LemonCovers && typeof window.LemonCovers.getBakedCover === 'function') {
+      var elite = window.LemonCovers.getBakedCover(key);
+      if (elite) return elite;
+    }
+    if (coverArtCache[key]) return coverArtCache[key];
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    var cv = document.createElement('canvas');
+    cv.width = 160;
+    cv.height = 72;
+    var c = cv.getContext('2d');
+    if (!c) return null;
+    c.imageSmoothingEnabled = false;
+    drawCoverArtByNumber(c, key, 0, 0, 160, 72);
+    coverArtCache[key] = cv;
+    return cv;
+  }
+
   function renderTileCover(canvas, gameOrId) {
     if (!canvas) return;
     var meta = resolveGameMeta(gameOrId);
@@ -1711,7 +1732,14 @@
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    drawCoverArtByNumber(ctx, meta.number || '01', 0, 0, canvas.width, canvas.height);
+    var baked = getBakedCoverCanvas(meta.number || '01');
+    if (baked) {
+      ctx.drawImage(baked, 0, 0, canvas.width, canvas.height);
+    } else if (window.LemonCovers && typeof window.LemonCovers.renderCover === 'function') {
+      window.LemonCovers.renderCover(ctx, meta.number || '01', 0, 0, canvas.width, canvas.height);
+    } else {
+      drawCoverArtByNumber(ctx, meta.number || '01', 0, 0, canvas.width, canvas.height);
+    }
   }
 
   function renderHeroCover(canvas, gameOrId) {
@@ -1719,47 +1747,54 @@
     var meta = resolveGameMeta(gameOrId);
     var ctx = canvas.getContext('2d');
     if (!ctx) return;
-    var w = canvas.width;
-    var h = canvas.height;
-    var accent = (meta && meta.accent) || '#FFE600';
+    var w = Math.round(canvas.width);
+    var h = Math.round(canvas.height);
+    var accent = (meta && meta.accent) || '#FFD426';
+    var PA = window.PixelArt;
+    var ps = (PA && PA.PIXEL_SCALE) || 2;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, w, h);
 
-    // Base rich 32-bit pixel scene
-    drawCoverArtByNumber(ctx, meta.number || '01', 0, 0, w, h);
-
-    // HD Hero Lighting & Framing Pass (strictly zero text/digits)
-    ctx.save();
-    // Subtle soft radial stage spotlight from top-center
-    var spot = ctx.createRadialGradient(w * 0.5, h * 0.36, 8, w * 0.5, h * 0.5, w * 0.62);
-    spot.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
-    spot.addColorStop(0.55, 'rgba(255, 255, 255, 0.0)');
-    spot.addColorStop(1, 'rgba(6, 7, 16, 0.42)');
-    ctx.fillStyle = spot;
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle crisp CRT micro-scanline shimmer (every 4px)
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
-    for (var sy = 0; sy < h; sy += 4) {
-      ctx.fillRect(0, sy, w, 1);
+    // Blit pre-baked 160x72 elite pixel art cover at crisp integer PIXEL_SCALE = 2 (zero mixels)
+    var baked = getBakedCoverCanvas(meta.number || '01');
+    if (baked) {
+      ctx.drawImage(baked, 0, 0, w, h);
+    } else if (window.LemonCovers && typeof window.LemonCovers.renderCover === 'function') {
+      window.LemonCovers.renderCover(ctx, meta.number || '01', 0, 0, w, h);
+    } else {
+      drawCoverArtByNumber(ctx, meta.number || '01', 0, 0, w, h);
     }
 
-    // Elite arcade pixel corner brackets in game's accent color
-    var br = 12;
-    var th = 3;
-    ctx.fillStyle = accent;
-    ctx.fillRect(4, 4, br, th);
-    ctx.fillRect(4, 4, th, br);
-    ctx.fillRect(w - 4 - br, 4, br, th);
-    ctx.fillRect(w - 4 - th, 4, th, br);
-    ctx.fillRect(4, h - 4 - th, br, th);
-    ctx.fillRect(4, h - 4 - br, th, br);
-    ctx.fillRect(w - 4 - br, h - 4 - th, br, th);
-    ctx.fillRect(w - 4 - th, h - 4 - br, th, br);
+    // Crisp notched arcade corner brackets & 1-unit directional bevel (keeps artwork 100% vivid & unobstructed)
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var br = ps * 5;
+    var th = ps;
+    var litAcc = (PA && PA.shiftWarmLight) ? PA.shiftWarmLight(accent, 0.28) : '#FFFBE6';
+    var darkAcc = (PA && PA.shiftCoolDark) ? PA.shiftCoolDark(accent, 0.45) : '#121024';
 
-    // Top specular glass highlight edge
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.fillRect(0, 0, w, 2);
+    // Top-left warm lit bracket
+    ctx.fillStyle = litAcc;
+    ctx.fillRect(ps * 2, ps * 2, br, th);
+    ctx.fillRect(ps * 2, ps * 2, th, br);
+    // Top-right bracket
+    ctx.fillStyle = accent;
+    ctx.fillRect(w - ps * 2 - br, ps * 2, br, th);
+    ctx.fillRect(w - ps * 2 - th, ps * 2, th, br);
+    // Bottom-left bracket
+    ctx.fillStyle = accent;
+    ctx.fillRect(ps * 2, h - ps * 2 - th, br, th);
+    ctx.fillRect(ps * 2, h - ps * 2 - br, th, br);
+    // Bottom-right cool shaded bracket
+    ctx.fillStyle = darkAcc;
+    ctx.fillRect(w - ps * 2 - br, h - ps * 2 - th, br, th);
+    ctx.fillRect(w - ps * 2 - th, h - ps * 2 - br, th, br);
+
+    // Subtle 1-unit top-left rim & bottom-right crease
+    ctx.fillStyle = '#FFFBE6';
+    ctx.fillRect(0, 0, w, ps);
+    ctx.fillStyle = '#121024';
+    ctx.fillRect(0, h - ps, w, ps);
     ctx.restore();
   }
 
@@ -1819,6 +1854,8 @@
     }
   }
 
+  var bakedIntroLemon = null;
+
   function drawBigPixelLemon(ctx, cx, cy, scale) {
     var rows = [
       '.....KKGGK..',
@@ -1834,23 +1871,38 @@
       '..KKKKKKKK..'
     ];
     var pal = {
-      K: '#090A14',
-      Y: '#FFE600',
-      H: '#FFF9A6',
-      W: '#FFFFFF',
-      S: '#CC9900',
-      G: '#00FF9D',
-      D: '#009E60',
-      R: '#FF6B8A'
+      K: '#5C3824',
+      Y: '#FFD426',
+      H: '#FFF49C',
+      W: '#FFFBE6',
+      S: '#B86F14',
+      G: '#2BE89A',
+      D: '#128F6B',
+      R: '#F53864'
     };
-    var ox = Math.round(cx - (12 * scale) / 2);
-    var oy = Math.round(cy - (rows.length * scale) / 2);
+    var PA = window.PixelArt;
+    var s = Math.round(scale || 6);
+    var dw = 12 * s;
+    var dh = rows.length * s;
+    var ox = Math.round(cx - dw / 2);
+    var oy = Math.round(cy - dh / 2);
+    if (PA && typeof PA.bakeSprite === 'function') {
+      if (!bakedIntroLemon) {
+        bakedIntroLemon = PA.bakeSprite('intro-mascot-lemon', rows, pal, {
+          cellPx: 1,
+          outlineKey: 'K',
+          selectiveOutlineColor: '#FFD426'
+        });
+      }
+      PA.drawBakedSprite(ctx, bakedIntroLemon, ox, oy, dw, dh, { contactShadow: true });
+      return;
+    }
     for (var r = 0; r < rows.length; r++) {
       for (var c = 0; c < 12; c++) {
         var ch = rows[r][c];
         if (ch === '.' || !pal[ch]) continue;
         ctx.fillStyle = pal[ch];
-        ctx.fillRect(ox + c * scale, oy + r * scale, scale, scale);
+        ctx.fillRect(ox + c * s, oy + r * s, s, s);
       }
     }
   }
@@ -2068,25 +2120,34 @@
         var gMeta = GAME_GUIDES[gIdx];
         var cardX = 18 + mc * 83;
         var cardY = 306 + ((mc % 2 === 0) ? Math.round(Math.sin(t * 3 + mc) * 2) : -Math.round(Math.sin(t * 3 + mc) * 2));
-        ctx.fillStyle = '#090A14';
-        ctx.fillRect(cardX - 2, cardY - 2, 78, 50);
+        ctx.fillStyle = '#121024';
+        ctx.fillRect(cardX - 2, cardY - 2, 78, 42);
         ctx.fillStyle = gMeta.accent;
-        ctx.fillRect(cardX - 1, cardY - 1, 76, 48);
-        drawCoverArtByNumber(ctx, gMeta.number, cardX + 1, cardY + 1, 72, 44);
+        ctx.fillRect(cardX - 1, cardY - 1, 76, 40);
+        if (window.LemonCovers && typeof window.LemonCovers.renderCover === 'function') {
+          window.LemonCovers.renderCover(ctx, gMeta.number, cardX + 1, cardY + 1, 72, 36);
+        } else {
+          drawCoverArtByNumber(ctx, gMeta.number, cardX + 1, cardY + 1, 72, 36);
+        }
       }
 
       if (drawAvatar) {
         var totalAvs = (window.LemonBox && window.LemonBox.avatars) ? window.LemonBox.avatars.length : 8;
         var avShift = Math.floor(t / 2.6) % 2;
+        var PA3 = window.PixelArt;
         for (var pIdx = 0; pIdx < 8; pIdx++) {
-          var hop = Math.abs(Math.sin(t * 5.2 + pIdx * 0.75)) * 10;
+          var hop = Math.round(Math.abs(Math.sin(t * 5.2 + pIdx * 0.75)) * 10);
           var ax = 16 + pIdx * 42;
           var ay = Math.round(506 - hop);
-          ctx.fillStyle = 'rgba(0,0,0,0.5)';
-          ctx.fillRect(ax + 4, 538, 24, 4);
-          ctx.fillStyle = '#090A14';
+          if (PA3 && typeof PA3.drawContactShadow === 'function') {
+            PA3.drawContactShadow(ctx, ax + 16, 540, Math.max(8, 14 - Math.round(hop * 0.4)), 4);
+          } else {
+            ctx.fillStyle = '#16112E';
+            ctx.fillRect(ax + 4, 538, 24, 4);
+          }
+          ctx.fillStyle = '#1B1936';
           ctx.fillRect(ax - 2, ay - 2, 36, 36);
-          drawAvatar(ctx, (pIdx + avShift * 8) % totalAvs, ax, ay, 32);
+          drawAvatar(ctx, (pIdx + avShift * 8) % totalAvs, ax, ay, 32, { contactShadow: false });
         }
       }
 
@@ -2235,8 +2296,8 @@
         item.className = 'guide-list-item' + (g.id === current.id ? ' selected' : '');
 
         var thumb = document.createElement('canvas');
-        thumb.width = 80;
-        thumb.height = 48;
+        thumb.width = 160;
+        thumb.height = 72;
         thumb.className = 'guide-thumb-canvas';
         renderTileCover(thumb, g);
 

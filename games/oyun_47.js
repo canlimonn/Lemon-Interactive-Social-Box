@@ -122,10 +122,138 @@
     return (typeof window !== 'undefined' && window.LemonBox) ? window.LemonBox : {};
   }
 
+  function getPA() {
+    return (typeof window !== 'undefined' && window.PixelArt) ? window.PixelArt : null;
+  }
+
+  function pxFillCircle(ctx, cx, cy, r, fillCol, outlineCol, rimCol) {
+    var PA = getPA();
+    var rx = Math.round(cx);
+    var ry = Math.round(cy);
+    var rr = Math.max(1, Math.round(r));
+    if (PA && typeof PA.fillPixelCircle === 'function') {
+      PA.fillPixelCircle(ctx, rx, ry, rr, fillCol, outlineCol, rimCol);
+      return;
+    }
+    var s = 2;
+    var gr = Math.max(1, Math.round(rr / s));
+    var r2 = gr * gr + Math.floor(gr * 0.4);
+    var gx = Math.round(rx / s);
+    var gy = Math.round(ry / s);
+    if (outlineCol) {
+      ctx.fillStyle = outlineCol;
+      for (var oy = -gr; oy <= gr; oy++) {
+        var omx = Math.floor(Math.sqrt(Math.max(0, r2 - oy * oy)));
+        ctx.fillRect((gx - omx) * s, (gy + oy) * s, (omx * 2 + 1) * s, s);
+      }
+      gr = Math.max(1, gr - 1);
+      r2 = gr * gr + Math.floor(gr * 0.35);
+    }
+    ctx.fillStyle = fillCol || '#1B1936';
+    for (var dy = -gr; dy <= gr; dy++) {
+      var mx = Math.floor(Math.sqrt(Math.max(0, r2 - dy * dy)));
+      ctx.fillRect((gx - mx) * s, (gy + dy) * s, (mx * 2 + 1) * s, s);
+    }
+  }
+
+  function pxStrokeCircle(ctx, cx, cy, r, col, thick) {
+    var PA = getPA();
+    var rx = Math.round(cx);
+    var ry = Math.round(cy);
+    var rr = Math.max(1, Math.round(r));
+    var t = Math.max(2, Math.round(thick || 2));
+    if (PA && typeof PA.strokePixelCircle === 'function') {
+      PA.strokePixelCircle(ctx, rx, ry, rr, col, t);
+      return;
+    }
+    var s = 2;
+    var steps = Math.max(16, Math.round((Math.PI * 2 * rr) / s));
+    var half = Math.floor(t / 2);
+    ctx.fillStyle = col || '#00F0FF';
+    for (var i = 0; i < steps; i++) {
+      var a = (Math.PI * 2 * i) / steps;
+      var pxX = Math.round((rx + Math.cos(a) * rr) / s) * s;
+      var pxY = Math.round((ry + Math.sin(a) * rr) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, t, t);
+    }
+  }
+
+  function pxArc(ctx, cx, cy, r, startAng, endAng, col, thick) {
+    var PA = getPA();
+    var rx = Math.round(cx);
+    var ry = Math.round(cy);
+    var rr = Math.max(1, Math.round(r));
+    var t = Math.max(2, Math.round(thick || 2));
+    if (PA && typeof PA.drawPixelArc === 'function') {
+      PA.drawPixelArc(ctx, rx, ry, rr, startAng, endAng, col, t);
+      return;
+    }
+    var s = 2;
+    var steps = Math.max(6, Math.ceil((Math.abs(endAng - startAng) * rr) / s));
+    var half = Math.floor(t / 2);
+    ctx.fillStyle = col || '#00F0FF';
+    for (var i = 0; i <= steps; i++) {
+      var a = startAng + (endAng - startAng) * (i / steps);
+      var pxX = Math.round((rx + Math.cos(a) * rr) / s) * s;
+      var pxY = Math.round((ry + Math.sin(a) * rr) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, t, t);
+    }
+  }
+
+  function pxLine(ctx, x0, y0, x1, y1, col, thick) {
+    var PA = getPA();
+    var rx0 = Math.round(x0);
+    var ry0 = Math.round(y0);
+    var rx1 = Math.round(x1);
+    var ry1 = Math.round(y1);
+    var t = Math.max(2, Math.round(thick || 2));
+    if (PA && typeof PA.drawPixelLine === 'function') {
+      PA.drawPixelLine(ctx, rx0, ry0, rx1, ry1, col, t);
+      return;
+    }
+    var s = 2;
+    var dx = rx1 - rx0;
+    var dy = ry1 - ry0;
+    var steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / s));
+    var half = Math.floor(t / 2);
+    ctx.fillStyle = col || '#E8F9FF';
+    for (var i = 0; i <= steps; i++) {
+      var f = i / steps;
+      var pxX = Math.round((rx0 + dx * f) / s) * s;
+      var pxY = Math.round((ry0 + dy * f) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, t, t);
+    }
+  }
+
+  function pxContactShadow(ctx, cx, cy, rx, ry) {
+    var PA = getPA();
+    if (PA && typeof PA.drawContactShadow === 'function') {
+      PA.drawContactShadow(ctx, Math.round(cx), Math.round(cy), Math.round(rx), Math.round(ry));
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(2, Math.round(rx / s));
+    var gry = Math.max(1, Math.round(ry / s));
+    ctx.fillStyle = '#16112E';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
+    }
+  }
+
   function drawBox(ctx, x, y, w, h, fill, border, shadow) {
     var LB = getLB();
     if (typeof LB.drawPixelBox === 'function') {
       LB.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
+      return;
+    }
+    var PA = getPA();
+    if (PA && typeof PA.drawNotchedBox === 'function') {
+      PA.drawNotchedBox(ctx, x, y, w, h, fill, border, shadow);
       return;
     }
     var rx = Math.round(x);
@@ -1223,17 +1351,14 @@
       ctx.save();
       ctx.translate(cx, cy);
 
-      // Subtle compass ring
-      ctx.strokeStyle = windGustPulse > 0.05 ? 'rgba(255, 230, 0, 0.34)' : 'rgba(0, 240, 255, 0.18)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 34, 0, Math.PI * 2);
-      ctx.stroke();
+      // Subtle stepped pixel compass ring (zero ctx.arc)
+      var ringCol = windGustPulse > 0.05 ? 'rgba(255, 230, 0, 0.34)' : 'rgba(0, 240, 255, 0.22)';
+      pxStrokeCircle(ctx, 0, 0, 34, ringCol, 2);
 
       // Rotate to active wind angle
       ctx.rotate(windAngle);
 
-      var pulseOffset = (animTime * 28) % 14;
+      var pulseOffset = Math.round((animTime * 28) % 14);
       var arrowAlpha = 0.24 + windGustPulse * 0.25;
 
       // Pixel arrow shaft
@@ -1254,44 +1379,45 @@
 
       ctx.restore();
 
-      // 26 Sliding White Wind Streaks (kayan beyaz rüzgâr çizgileri)
+      // 26 Sliding White Pixel Wind Streaks (kayan beyaz rüzgâr çizgileri)
       var wdx = Math.cos(windAngle);
       var wdy = Math.sin(windAngle);
-      ctx.save();
-      ctx.lineCap = 'square';
       for (var si = 0; si < windStreaks.length; si++) {
         var s = windStreaks[si];
         var a = s.alpha * (0.7 + 0.3 * Math.sin(animTime * 4 + s.phase)) * (1 + windGustPulse * 0.45);
-        ctx.strokeStyle = 'rgba(232, 249, 255, ' + clamp(a, 0.12, 0.85).toFixed(2) + ')';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(s.x - wdx * s.len * 0.5, s.y - wdy * s.len * 0.5);
-        ctx.lineTo(s.x + wdx * s.len * 0.5, s.y + wdy * s.len * 0.5);
-        ctx.stroke();
+        var streakCol = 'rgba(232, 249, 255, ' + clamp(a, 0.12, 0.85).toFixed(2) + ')';
+        pxLine(
+          ctx,
+          s.x - wdx * s.len * 0.5,
+          s.y - wdy * s.len * 0.5,
+          s.x + wdx * s.len * 0.5,
+          s.y + wdy * s.len * 0.5,
+          streakCol,
+          2
+        );
       }
-      ctx.restore();
     }
 
     function drawWhirlpools(ctx) {
       for (var w = 0; w < whirlpools.length; w++) {
         var wp = whirlpools[w];
+        var wpx = Math.round(wp.x);
+        var wpy = Math.round(wp.y);
         ctx.save();
-        ctx.translate(wp.x, wp.y);
+        ctx.translate(wpx, wpy);
 
-        // Outer pull warning zone
-        ctx.strokeStyle = wp.alert > 0.2 ? 'rgba(255, 51, 170, 0.52)' : 'rgba(130, 80, 255, 0.28)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([4, 5]);
-        ctx.beginPath();
-        ctx.arc(0, 0, WHIRLPOOL_PULL_R, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        // Outer pull warning zone as crisp segmented pixel arcs (zero ctx.arc)
+        var warnCol = wp.alert > 0.2 ? 'rgba(255, 51, 170, 0.55)' : 'rgba(130, 80, 255, 0.30)';
+        var dashSegs = 12;
+        var stepAng = (Math.PI * 2) / dashSegs;
+        for (var ds = 0; ds < dashSegs; ds++) {
+          var a0 = wp.rot * 0.25 + ds * stepAng;
+          pxArc(ctx, 0, 0, WHIRLPOOL_PULL_R, a0, a0 + stepAng * 0.52, warnCol, 2);
+        }
 
-        // Swirling deep indigo water bowl
-        ctx.fillStyle = wp.hitFlash > 0 ? 'rgba(255, 51, 102, 0.45)' : 'rgba(24, 8, 58, 0.72)';
-        ctx.beginPath();
-        ctx.arc(0, 0, 26, 0, Math.PI * 2);
-        ctx.fill();
+        // Swirling deep indigo pixel water bowl (zero ctx.arc)
+        var bowlCol = wp.hitFlash > 0 ? 'rgba(255, 51, 102, 0.48)' : 'rgba(24, 14, 58, 0.76)';
+        pxFillCircle(ctx, 0, 0, 26, bowlCol, null, null);
 
         // 4 Rotating pixel spiral arms
         for (var arm = 0; arm < 4; arm++) {
@@ -1308,20 +1434,14 @@
           }
         }
 
-        // Dark vortex eye core
-        ctx.fillStyle = '#09031A';
-        ctx.beginPath();
-        ctx.arc(0, 0, 8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#FF33AA';
-        ctx.lineWidth = 2;
-        ctx.stroke();
+        // Dark indigo vortex eye core with pixel rim (zero ctx.arc)
+        pxFillCircle(ctx, 0, 0, 8, '#121024', '#FF33AA', null);
 
         ctx.restore();
 
         // Danger -8 tag when a boat gets close
         if (wp.alert > 0.25 || wp.hitFlash > 0) {
-          drawText(ctx, '-8', wp.x, wp.y - 29, 9, '#FF66C4', 'center', '#0B041A');
+          drawText(ctx, '-8', wpx, wpy - 29, 9, '#FF66C4', 'center', '#121024');
         }
       }
     }
@@ -1330,16 +1450,12 @@
       var lb = getLocalBoat();
       var localTargetId = lb ? (lb.buoyStep % BUOYS.length) : 0;
 
-      // Draw expanding capture pulses first
+      // Draw expanding stepped pixel capture pulses first (zero ctx.arc)
       for (var ri = 0; ri < buoyPulses.length; ri++) {
         var rp = buoyPulses[ri];
         ctx.save();
         ctx.globalAlpha = clamp(rp.alpha, 0, 1);
-        ctx.strokeStyle = rp.color;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
-        ctx.stroke();
+        pxStrokeCircle(ctx, Math.round(rp.x), Math.round(rp.y), Math.round(rp.r), rp.color, 4);
         ctx.restore();
       }
 
@@ -1351,8 +1467,8 @@
         ctx.lineWidth = 2;
         ctx.setLineDash([4, 6]);
         ctx.beginPath();
-        ctx.moveTo(lb.x, lb.y);
-        ctx.lineTo(tb.x, tb.y);
+        ctx.moveTo(Math.round(lb.x), Math.round(lb.y));
+        ctx.lineTo(Math.round(tb.x), Math.round(tb.y));
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
@@ -1365,7 +1481,7 @@
         var bx = Math.round(b.x);
         var by = Math.round(b.y + bobY);
 
-        // Rotating lighthouse beam + pulsing ring for the active glowing buoy
+        // Rotating lighthouse beam + pulsing pixel ring for the active glowing buoy
         if (isTarget) {
           var beamAng = animTime * 2.4;
           ctx.save();
@@ -1387,29 +1503,24 @@
           ctx.fill();
           ctx.restore();
 
-          // Pulsing capture ring
-          var ringR = 22 + Math.sin(animTime * 6) * 4;
-          ctx.save();
-          ctx.strokeStyle = '#FFE600';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(bx, by, ringR, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
+          // Pulsing stepped pixel capture ring (zero ctx.arc)
+          var ringR = Math.round(22 + Math.sin(animTime * 6) * 4);
+          pxStrokeCircle(ctx, bx, by, ringR, '#FFE600', 2);
         }
 
-        // Water ripple base under buoy
+        // Stepped deep contact shadow + water ripple base under buoy
+        pxContactShadow(ctx, bx, by + 9, 13, 4);
         ctx.fillStyle = isTarget ? 'rgba(0, 240, 255, 0.32)' : 'rgba(120, 200, 240, 0.18)';
         ctx.fillRect(bx - 13, by + 5, 26, 6);
 
         // Floating buoy hull base
-        ctx.fillStyle = '#090D1C';
+        ctx.fillStyle = '#121024';
         ctx.fillRect(bx - 11, by + 1, 22, 8);
         ctx.fillStyle = isTarget ? '#FFE600' : '#35507A';
         ctx.fillRect(bx - 9, by + 2, 18, 5);
 
         // Pixel Lighthouse Tower (red & white stripes)
-        ctx.fillStyle = '#090D1C';
+        ctx.fillStyle = '#121024';
         ctx.fillRect(bx - 7, by - 14, 14, 16);
         ctx.fillStyle = '#F4F6FF';
         ctx.fillRect(bx - 5, by - 12, 10, 4);
@@ -1429,9 +1540,9 @@
         // Buoy number / HEDEF badge
         if (isTarget) {
           var bounce = Math.round(Math.sin(animTime * 7) * 2);
-          drawText(ctx, '\u25bc ' + b.shortLabel, bx, by - 29 + bounce, 9, '#FFE600', 'center', '#070B18');
+          drawText(ctx, '\u25bc ' + b.shortLabel, bx, by - 29 + bounce, 9, '#FFE600', 'center', '#121024');
         } else {
-          drawText(ctx, b.shortLabel, bx, by - 25, 8, '#7DA2CF', 'center', '#070B18');
+          drawText(ctx, b.shortLabel, bx, by - 25, 8, '#7DA2CF', 'center', '#121024');
         }
       }
     }
@@ -1454,17 +1565,18 @@
         ctx.fillRect(Math.round(wk.x - wsz / 2), Math.round(wk.y - wsz / 2), wsz, wsz);
       }
 
+      var rbx = Math.round(b.x);
+      var rby = Math.round(b.y);
       ctx.save();
-      ctx.translate(b.x, b.y);
+      ctx.translate(rbx, rby);
 
-      // Local player crisp highlight ring
+      // Stepped pixel contact shadow on ocean surface
+      pxContactShadow(ctx, 2, 5, 12, 5);
+
+      // Local player crisp stepped pixel highlight ring (zero ctx.arc)
       if (pl.isLocal) {
         var ringCol = b.boostActive ? '#00FF9D' : (b.trimZone === 'bad' ? '#FF3366' : '#FFE600');
-        ctx.strokeStyle = ringCol;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 17 + Math.sin(animTime * 6) * 1.5, 0, Math.PI * 2);
-        ctx.stroke();
+        pxStrokeCircle(ctx, 0, 0, Math.round(17 + Math.sin(animTime * 6) * 1.5), ringCol, 2);
       }
 
       // Rotate hull (spin rapidly if in whirlpool spin-out)
@@ -1837,6 +1949,9 @@
       render: function (ctx) {
         if (!ctx || destroyed) return;
         ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        var PA = getPA();
+        if (PA && typeof PA.enforceCrisp === 'function') PA.enforceCrisp(ctx);
 
         // Crisp dark neon backdrop behind panels
         ctx.fillStyle = '#080D1F';

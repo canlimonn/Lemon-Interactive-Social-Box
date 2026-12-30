@@ -117,10 +117,155 @@
     return (typeof window !== 'undefined' && window.LemonBox) ? window.LemonBox : {};
   }
 
+  function getPA() {
+    return (typeof window !== 'undefined' && window.PixelArt) ? window.PixelArt : null;
+  }
+
+  function setCrisp(ctx) {
+    var PA = getPA();
+    if (PA && typeof PA.enforceCrisp === 'function') {
+      PA.enforceCrisp(ctx);
+      return;
+    }
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  function strokePixelCircle(ctx, cx, cy, r, col, thicknessPx) {
+    var PA = getPA();
+    if (PA && typeof PA.strokePixelCircle === 'function') {
+      PA.strokePixelCircle(ctx, cx, cy, r, col, thicknessPx);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(1, Math.round(r / s));
+    var thickCells = Math.max(1, Math.round((thicknessPx || s) / s));
+    var outerR = gr + (thickCells - 1) * 0.5;
+    var innerR = Math.max(0, gr - (thickCells + 1) * 0.5);
+    var outer2 = (outerR + 0.35) * (outerR + 0.35);
+    var inner2 = Math.max(0, innerR - 0.15) * Math.max(0, innerR - 0.15);
+    var bound = Math.ceil(outerR);
+    ctx.fillStyle = col || '#00F0FF';
+    for (var dy = -bound; dy <= bound; dy++) {
+      var dy2 = dy * dy;
+      for (var dx = -bound; dx <= bound; dx++) {
+        var d2 = dx * dx + dy2;
+        if (d2 <= outer2 && d2 >= inner2) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function drawPixelArc(ctx, cx, cy, r, startAng, endAng, col, thicknessPx) {
+    var PA = getPA();
+    if (PA && typeof PA.drawPixelArc === 'function') {
+      PA.drawPixelArc(ctx, cx, cy, r, startAng, endAng, col, thicknessPx);
+      return;
+    }
+    var s = 2;
+    var steps = Math.max(8, Math.ceil((Math.abs(endAng - startAng) * Math.max(8, r)) / s));
+    var thick = Math.max(s, Math.round((thicknessPx || s) / s) * s);
+    var half = Math.floor(thick / 2);
+    ctx.fillStyle = col || '#B366FF';
+    for (var i = 0; i <= steps; i++) {
+      var a = startAng + (endAng - startAng) * (i / steps);
+      var pxX = Math.round((cx + Math.cos(a) * r) / s) * s;
+      var pxY = Math.round((cy + Math.sin(a) * r) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, thick, thick);
+    }
+  }
+
+  function drawPixelLine(ctx, x0, y0, x1, y1, col, thicknessPx) {
+    var PA = getPA();
+    if (PA && typeof PA.drawPixelLine === 'function') {
+      PA.drawPixelLine(ctx, x0, y0, x1, y1, col, thicknessPx);
+      return;
+    }
+    var s = 2;
+    var gx0 = Math.round(x0 / s);
+    var gy0 = Math.round(y0 / s);
+    var gx1 = Math.round(x1 / s);
+    var gy1 = Math.round(y1 / s);
+    var dx = Math.abs(gx1 - gx0);
+    var dy = Math.abs(gy1 - gy0);
+    var sx = gx0 < gx1 ? 1 : -1;
+    var sy = gy0 < gy1 ? 1 : -1;
+    var err = dx - dy;
+    var thick = Math.max(s, Math.round((thicknessPx || s) / s) * s);
+    ctx.fillStyle = col || '#00F0FF';
+    var guard = 0;
+    while (guard++ < 1000) {
+      ctx.fillRect(gx0 * s, gy0 * s, thick, thick);
+      if (gx0 === gx1 && gy0 === gy1) break;
+      var e2 = err * 2;
+      if (e2 > -dy) { err -= dy; gx0 += sx; }
+      if (e2 < dx) { err += dx; gy0 += sy; }
+    }
+  }
+
+  function fillDitherRadial(ctx, cx, cy, r, col, density) {
+    var PA = getPA();
+    if (PA && typeof PA.fillDitherRadial === 'function') {
+      PA.fillDitherRadial(ctx, cx, cy, r, col, density);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(2, Math.round(r / s));
+    var dens = density === undefined ? 0.5 : density;
+    ctx.fillStyle = col || '#00F0FF';
+    for (var dy = -gr; dy <= gr; dy++) {
+      for (var dx = -gr; dx <= gr; dx++) {
+        var dist = Math.sqrt(dx * dx + dy * dy) / gr;
+        if (dist < 1 && (((gx + dx + gy + dy) & 1) === 0) && (1 - dist) * dens > 0.12) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function drawContactShadow(ctx, cx, cy, rx, ry) {
+    var PA = getPA();
+    if (PA && typeof PA.drawContactShadow === 'function') {
+      PA.drawContactShadow(ctx, cx, cy, rx, ry);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(2, Math.round((rx || 10) / s));
+    var gry = Math.max(1, Math.round((ry || 4) / s));
+    ctx.fillStyle = '#16112E';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
+    }
+  }
+
+  function fillTileTexture(ctx, x, y, w, h, tileName) {
+    var PA = getPA();
+    if (PA && typeof PA.fillTileTexture === 'function') {
+      PA.fillTileTexture(ctx, x, y, w, h, tileName);
+      return;
+    }
+    ctx.fillStyle = '#1B1936';
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
   function drawBox(ctx, x, y, w, h, fill, border, shadow) {
+    var PA = getPA();
+    if (PA && typeof PA.drawNotchedBox === 'function') {
+      PA.drawNotchedBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, shadow);
+      return;
+    }
     var LB = getLB();
     if (typeof LB.drawPixelBox === 'function') {
-      LB.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
+      LB.drawPixelBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, shadow);
       return;
     }
     var rx = Math.round(x);
@@ -129,12 +274,13 @@
     var rh = Math.round(h);
     if (shadow) {
       ctx.fillStyle = shadow;
-      ctx.fillRect(rx + 2, ry + 3, rw, rh);
+      ctx.fillRect(rx + 2, ry + 4, rw - 2, rh - 2);
     }
     ctx.fillStyle = border || '#3E4782';
-    ctx.fillRect(rx, ry, rw, rh);
+    ctx.fillRect(rx + 2, ry, rw - 4, rh);
+    ctx.fillRect(rx, ry + 2, rw, rh - 4);
     ctx.fillStyle = fill || '#1B1E38';
-    ctx.fillRect(rx + 3, ry + 3, rw - 6, rh - 6);
+    ctx.fillRect(rx + 2, ry + 2, Math.max(0, rw - 4), Math.max(0, rh - 4));
   }
 
   function drawText(ctx, text, x, y, size, color, align, outline) {
@@ -1315,15 +1461,16 @@
     function render(ctx) {
       if (!ctx) return;
       ctx.save();
+      setCrisp(ctx);
 
       // Deep abyssal cavern background
-      ctx.fillStyle = '#070812';
+      ctx.fillStyle = '#121024';
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
       // Subtle dark stone pixel grid backdrop
-      ctx.fillStyle = '#0B0D1D';
+      ctx.fillStyle = '#1B1936';
       for (var by = 0; by < LOGICAL_H; by += 16) {
-        ctx.fillRect(0, by, LOGICAL_W, 1);
+        ctx.fillRect(0, by, LOGICAL_W, 2);
       }
 
       renderTopBanner(ctx);
@@ -1336,37 +1483,36 @@
     }
 
     function renderTopBanner(ctx) {
-      drawBox(ctx, BANNER_X, BANNER_Y, BANNER_W, BANNER_H, '#14162C', '#B366FF', '#05060D');
+      drawBox(ctx, BANNER_X, BANNER_Y, BANNER_W, BANNER_H, '#14162C', '#B366FF', '#121024');
 
       // Left animated sonar pulse emblem
-      var icx = BANNER_X + 26;
-      var icy = BANNER_Y + 29;
-      ctx.fillStyle = '#0B0E1E';
+      var icx = Math.round(BANNER_X + 26);
+      var icy = Math.round(BANNER_Y + 29);
+      ctx.fillStyle = '#121024';
       ctx.fillRect(icx - 14, icy - 14, 28, 28);
       ctx.strokeStyle = '#3E4782';
       ctx.lineWidth = 2;
       ctx.strokeRect(icx - 14, icy - 14, 28, 28);
 
       var pulseR = 3 + ((animTime * 16) % 11);
-      ctx.strokeStyle = 'rgba(0, 240, 255, ' + (1 - pulseR / 15).toFixed(2) + ')';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(icx, icy, pulseR, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.save();
+      ctx.globalAlpha = clamp(1 - pulseR / 15, 0.15, 1);
+      strokePixelCircle(ctx, icx, icy, pulseR, '#00F0FF', 2);
+      ctx.restore();
 
       ctx.fillStyle = '#B366FF';
       ctx.fillRect(icx - 2, icy - 2, 4, 4);
 
       // Title & subtitle
-      drawText(ctx, 'SONAR MA\u011eARA', BANNER_X + 48, BANNER_Y + 22, 13, '#F4F6FF', 'left', '#080914');
-      drawText(ctx, 'DALGA #' + waveNumber + ' \u2022 7x7 LAB\u0130RENT', BANNER_X + 48, BANNER_Y + 42, 9.5, '#00F0FF', 'left', '#080914');
+      drawText(ctx, 'SONAR MA\u011eARA', BANNER_X + 48, BANNER_Y + 22, 13, '#F4F6FF', 'left', '#121024');
+      drawText(ctx, 'DALGA #' + waveNumber + ' \u2022 7x7 LAB\u0130RENT', BANNER_X + 48, BANNER_Y + 42, 9.5, '#00F0FF', 'left', '#121024');
 
       // Right timer pill
       var tLeft = Math.max(0, Math.ceil(currentTimeLeft));
       var urgent = tLeft <= 10;
       var timerCol = urgent ? '#FF3366' : '#FFE600';
-      drawBox(ctx, BANNER_X + BANNER_W - 76, BANNER_Y + 10, 66, 38, '#0C0E1E', urgent ? '#FF3366' : '#4B3A80', '#06070F');
-      drawText(ctx, tLeft + 's', BANNER_X + BANNER_W - 43, BANNER_Y + 29, 17, timerCol, 'center', '#080914');
+      drawBox(ctx, BANNER_X + BANNER_W - 76, BANNER_Y + 10, 66, 38, '#121024', urgent ? '#FF3366' : '#4B3A80', '#121024');
+      drawText(ctx, tLeft + 's', BANNER_X + BANNER_W - 43, BANNER_Y + 29, 17, timerCol, 'center', '#121024');
     }
 
     function renderSubHud(ctx) {
@@ -1419,7 +1565,8 @@
 
     function renderCaveMaze(ctx) {
       // Outer cavern stone bezel
-      drawBox(ctx, FRAME_X, FRAME_Y, FRAME_W, FRAME_H, '#090B17', '#382B66', '#04050A');
+      drawBox(ctx, FRAME_X, FRAME_Y, FRAME_W, FRAME_H, '#16142C', '#382B66', '#121024');
+      fillTileTexture(ctx, FRAME_X + 2, FRAME_Y + 2, FRAME_W - 4, FRAME_H - 4, 'stone');
 
       // Clip interior cave
       ctx.save();
@@ -1428,11 +1575,11 @@
       ctx.clip();
 
       // Pitch-dark cavern floor
-      ctx.fillStyle = '#05060E';
+      ctx.fillStyle = '#0D0C1C';
       ctx.fillRect(MAZE_X - 4, MAZE_Y - 4, MAZE_W + 8, MAZE_H + 8);
 
       // Very faint 7x7 sonar floor grid ticks (gives spatial scale without revealing walls)
-      ctx.fillStyle = '#0D1126';
+      ctx.fillStyle = '#181A36';
       for (var gy = 1; gy < GRID_ROWS; gy++) {
         for (var gx = 1; gx < GRID_COLS; gx++) {
           ctx.fillRect(MAZE_X + gx * CELL_SIZE - 1, MAZE_Y + gy * CELL_SIZE - 1, 2, 2);
@@ -1443,30 +1590,28 @@
       for (var si = 0; si < floorSpecks.length; si++) {
         var sp = floorSpecks[si];
         ctx.fillStyle = sp.tone;
-        ctx.fillRect(sp.x, sp.y, sp.w, sp.h);
+        ctx.fillRect(Math.round(sp.x), Math.round(sp.y), sp.w, sp.h);
       }
 
-      // Subtle dark personal aura around local player
+      // Subtle dark personal aura around local player (4x4 Bayer radial dither)
       var localAct = actorById[localId];
       if (localAct) {
-        var auraGrad = ctx.createRadialGradient(localAct.x, localAct.y, 4, localAct.x, localAct.y, 34);
-        auraGrad.addColorStop(0, 'rgba(0, 240, 255, 0.16)');
-        auraGrad.addColorStop(0.65, 'rgba(179, 102, 255, 0.06)');
-        auraGrad.addColorStop(1, 'rgba(5, 6, 14, 0)');
-        ctx.fillStyle = auraGrad;
-        ctx.fillRect(localAct.x - 36, localAct.y - 36, 72, 72);
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        fillDitherRadial(ctx, localAct.x, localAct.y, 32, '#B366FF', 0.35);
+        ctx.globalAlpha = 0.28;
+        fillDitherRadial(ctx, localAct.x, localAct.y, 18, '#00F0FF', 0.45);
+        ctx.restore();
       }
 
-      // Footstep echo ripples
+      // Footstep echo ripples (crisp stepped pixel circles)
       for (var fi = 0; fi < footRipples.length; fi++) {
         var fr = footRipples[fi];
-        var fAlpha = clamp(fr.life / fr.maxLife, 0, 1) * 0.35;
-        ctx.strokeStyle = fr.color;
+        var fAlpha = clamp(fr.life / fr.maxLife, 0, 1) * 0.42;
+        ctx.save();
         ctx.globalAlpha = fAlpha;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(fr.x, fr.y, fr.r, 0, Math.PI * 2);
-        ctx.stroke();
+        strokePixelCircle(ctx, fr.x, fr.y, fr.r, fr.color, 2);
+        ctx.restore();
       }
       ctx.globalAlpha = 1;
 
@@ -1481,24 +1626,41 @@
       }
       ctx.globalAlpha = 1;
 
-      // Draw tap-to-move / drag indicator for local player
+      // Draw tap-to-move / drag indicator for local player (pixelated dashed guide)
       if (localAct && (pointerDown || localAct.moveTarget)) {
         var tx = pointerDown ? pointerCurX : localAct.moveTarget.x;
         var ty = pointerDown ? pointerCurY : localAct.moveTarget.y;
         ctx.save();
-        ctx.strokeStyle = 'rgba(0, 240, 255, 0.32)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        ctx.moveTo(localAct.x, localAct.y);
-        ctx.lineTo(tx, ty);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.42;
+        var ldx = tx - localAct.x;
+        var ldy = ty - localAct.y;
+        var ldist = hypot(ldx, ldy);
+        if (ldist > 6) {
+          var segStep = 10;
+          for (var sd = 0; sd < ldist; sd += segStep) {
+            var s0 = sd / ldist;
+            var s1 = Math.min(1, (sd + 5) / ldist);
+            drawPixelLine(
+              ctx,
+              localAct.x + ldx * s0,
+              localAct.y + ldy * s0,
+              localAct.x + ldx * s1,
+              localAct.y + ldy * s1,
+              '#00F0FF',
+              2
+            );
+          }
+        }
+        ctx.globalAlpha = 1;
 
-        var wPulse = 6 + Math.sin(animTime * 10) * 2;
-        ctx.strokeStyle = '#00F0FF';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(Math.round(tx - wPulse), Math.round(ty - wPulse), Math.round(wPulse * 2), Math.round(wPulse * 2));
+        var wPulse = Math.round(6 + Math.sin(animTime * 10) * 2);
+        var rtx = Math.round(tx);
+        var rty = Math.round(ty);
+        ctx.fillStyle = '#00F0FF';
+        ctx.fillRect(rtx - wPulse, rty - wPulse, wPulse * 2, 2);
+        ctx.fillRect(rtx - wPulse, rty + wPulse - 2, wPulse * 2, 2);
+        ctx.fillRect(rtx - wPulse, rty - wPulse, 2, wPulse * 2);
+        ctx.fillRect(rtx + wPulse - 2, rty - wPulse, 2, wPulse * 2);
         ctx.restore();
       }
 
@@ -1514,17 +1676,13 @@
       // Draw expanding sonar wave rings
       renderSonarRings(ctx);
 
-      // Draw capture / trap flashes
+      // Draw capture / trap flashes (stepped pixel circle)
       for (var ci = 0; ci < captureFlashes.length; ci++) {
         var cf = captureFlashes[ci];
         var ca = clamp(cf.life / cf.maxLife, 0, 1);
         ctx.save();
         ctx.globalAlpha = ca;
-        ctx.strokeStyle = cf.color;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(cf.x, cf.y, cf.r, 0, Math.PI * 2);
-        ctx.stroke();
+        strokePixelCircle(ctx, cf.x, cf.y, cf.r, cf.color, 4);
         ctx.restore();
       }
 
@@ -1675,14 +1833,17 @@
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      // Golden sonar bloom ring
+      // Grounded stepped contact shadow
+      drawContactShadow(ctx, cx, Math.round(crystal.y) + 12, 8, 3);
+
+      // Golden sonar bloom (4x4 Bayer radial dither)
       var haloR = 14 + Math.sin(crystal.pulse * 1.5) * 3;
-      var grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, haloR + 8);
-      grad.addColorStop(0, 'rgba(255, 230, 0, 0.55)');
-      grad.addColorStop(0.6, 'rgba(255, 174, 0, 0.18)');
-      grad.addColorStop(1, 'rgba(255, 174, 0, 0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(cx - 24, cy - 24, 48, 48);
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.42;
+      fillDitherRadial(ctx, cx, cy, haloR + 8, '#FFAE00', 0.45);
+      ctx.globalAlpha = alpha * 0.58;
+      fillDitherRadial(ctx, cx, cy, haloR, '#FFE600', 0.55);
+      ctx.restore();
 
       // 32-bit faceted pixel gold crystal
       ctx.fillStyle = '#6B3D00';
@@ -1705,7 +1866,7 @@
 
       // Twinkle cross star
       if (ratio > 0.3) {
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = '#FFFBE6';
         ctx.fillRect(cx - 1, cy - 15, 2, 3);
         ctx.fillRect(cx - 1, cy + 12, 2, 3);
         ctx.fillRect(cx - 14, cy - 1, 3, 2);
@@ -1714,7 +1875,7 @@
 
       // Micro +28 badge when brightly lit
       if (crystal.glowType === 1 && ratio > 0.35) {
-        drawText(ctx, '+28', cx, cy - 17, 8.5, '#FFE600', 'center', '#080914');
+        drawText(ctx, '+28', cx, cy - 17, 8.5, '#FFE600', 'center', '#121024');
       }
 
       ctx.restore();
@@ -1732,12 +1893,14 @@
         ctx.save();
         ctx.globalAlpha = alpha;
 
-        // Crimson warning bloom
-        var grad = ctx.createRadialGradient(tx, ty, 2, tx, ty, 20);
-        grad.addColorStop(0, 'rgba(255, 51, 102, 0.52)');
-        grad.addColorStop(1, 'rgba(255, 51, 102, 0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(tx - 22, ty - 22, 44, 44);
+        // Grounded stepped contact shadow
+        drawContactShadow(ctx, tx, ty + 10, 8, 3);
+
+        // Crimson warning bloom (4x4 Bayer radial dither)
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.52;
+        fillDitherRadial(ctx, tx, ty, 20, '#FF3366', 0.48);
+        ctx.restore();
 
         // Jagged pixel fake-echo mimic shard
         ctx.fillStyle = '#5C0822';
@@ -1762,7 +1925,7 @@
         ctx.fillRect(tx + 4, ty - 1, 2, 2);
 
         if (tr.glowType === 1 && ratio > 0.35) {
-          drawText(ctx, '-12', tx, ty - 15, 8, '#FF5C8A', 'center', '#080914');
+          drawText(ctx, '-12', tx, ty - 15, 8, '#FF5C8A', 'center', '#121024');
         }
 
         ctx.restore();
@@ -1777,24 +1940,20 @@
         if (alpha <= 0.02) continue;
 
         ctx.save();
-        // Outer crisp cyan/purple sonar wave
+        // Outer crisp cyan/purple pixel sonar wave
         ctx.globalAlpha = alpha;
-        ctx.strokeStyle = ring.color;
-        ctx.lineWidth = ring.isLocal ? 3 : 2;
-        ctx.beginPath();
-        ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
-        ctx.stroke();
+        strokePixelCircle(ctx, ring.x, ring.y, ring.r, ring.color, ring.isLocal ? 4 : 2);
 
-        // Trailing harmonic purple echo ring
+        // Trailing harmonic purple dashed pixel echo ring
         if (ring.r > 12) {
           ctx.globalAlpha = alpha * 0.55;
-          ctx.strokeStyle = ring.color2;
-          ctx.lineWidth = 2;
-          ctx.setLineDash([6, 6]);
-          ctx.beginPath();
-          ctx.arc(ring.x, ring.y, ring.r - 9, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
+          var innerR = ring.r - 9;
+          var dashCount = 12;
+          var stepAng = (Math.PI * 2) / dashCount;
+          for (var d = 0; d < dashCount; d++) {
+            var a0 = d * stepAng;
+            drawPixelArc(ctx, ring.x, ring.y, innerR, a0, a0 + stepAng * 0.52, ring.color2, 2);
+          }
         }
         ctx.restore();
       }
@@ -1820,20 +1979,19 @@
         ctx.save();
         ctx.globalAlpha = visAlpha;
 
-        // Ping activation flash ring
+        // Grounded stepped contact shadow beneath explorer
+        drawContactShadow(ctx, px, py + 11, 10, 4);
+
+        // Ping activation flash pixel ring
         if (a.pingFlash > 0) {
-          ctx.strokeStyle = '#00F0FF';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(px, py, 14 + (0.42 - a.pingFlash) * 22, 0, Math.PI * 2);
-          ctx.stroke();
+          strokePixelCircle(ctx, px, py, 14 + (0.42 - a.pingFlash) * 22, '#00F0FF', 2);
         }
 
         // Colored explorer base ring
-        ctx.fillStyle = '#090B17';
+        ctx.fillStyle = '#121024';
         ctx.fillRect(px - 11, py - 11, 22, 22);
         ctx.strokeStyle = a.stunTimer > 0 ? '#FF3366' : a.color;
-        ctx.lineWidth = isLocal ? 2.5 : 2;
+        ctx.lineWidth = isLocal ? 2 : 2;
         ctx.strokeRect(px - 11, py - 11, 22, 22);
 
         // Draw avatar using api.drawAvatar(ctx, p.avatarId, ...)
@@ -1857,7 +2015,7 @@
           ctx.fillStyle = '#FF3366';
           ctx.fillRect(px - 13, py - 13, 3, 3);
           ctx.fillRect(px + 10, py - 13, 3, 3);
-          drawText(ctx, '!', px, py - 18, 10, '#FF3366', 'center', '#080914');
+          drawText(ctx, '!', px, py - 18, 10, '#FF3366', 'center', '#121024');
         }
 
         ctx.restore();

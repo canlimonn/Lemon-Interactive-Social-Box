@@ -114,10 +114,101 @@
     ]
   };
 
+  function enforceCrisp(ctx) {
+    if (window.PixelArt && typeof window.PixelArt.enforceCrisp === 'function') {
+      window.PixelArt.enforceCrisp(ctx);
+      return;
+    }
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  function drawDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillDitherBand === 'function') {
+      window.PixelArt.fillDitherBand(ctx, x, y, w, h, topCol, botCol);
+      return;
+    }
+    var s = 2;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.fillStyle = botCol;
+    var rows = Math.max(1, Math.ceil(rh / s));
+    for (var r = 0; r < rows; r++) {
+      var ratio = r / Math.max(1, rows - 1);
+      if (ratio >= 0.75) {
+        ctx.fillRect(rx, ry + r * s, rw, s);
+      } else if (ratio >= 0.25) {
+        var step = ratio >= 0.5 ? s * 2 : s * 4;
+        var off = (r % 2) * s;
+        for (var cx = off; cx < rw; cx += step) {
+          ctx.fillRect(rx + cx, ry + r * s, s, s);
+        }
+      }
+    }
+  }
+
+  function drawContactShadow(ctx, cx, cy, rx, ry) {
+    if (window.PixelArt && typeof window.PixelArt.drawContactShadow === 'function') {
+      window.PixelArt.drawContactShadow(ctx, cx, cy, rx, ry);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(2, Math.round((rx || 14) / s));
+    var gry = Math.max(1, Math.round((ry || 4) / s));
+    ctx.fillStyle = '#16112E';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
+    }
+  }
+
+  function drawPixelRing(ctx, cx, cy, r, col, thicknessPx) {
+    if (window.PixelArt && typeof window.PixelArt.strokePixelCircle === 'function') {
+      window.PixelArt.strokePixelCircle(ctx, cx, cy, r, col, thicknessPx || 4);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(2, Math.round(r / s));
+    var outer2 = (gr + 0.5) * (gr + 0.5);
+    var inner2 = Math.max(0, gr - 1.5) * Math.max(0, gr - 1.5);
+    ctx.fillStyle = col || '#00F0FF';
+    for (var dy = -gr; dy <= gr; dy++) {
+      for (var dx = -gr; dx <= gr; dx++) {
+        var d2 = dx * dx + dy * dy;
+        if (d2 <= outer2 && d2 >= inner2) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function drawTileRect(ctx, x, y, w, h, tileName, fallbackCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillTileTexture === 'function') {
+      window.PixelArt.fillTileTexture(ctx, x, y, w, h, tileName);
+      return;
+    }
+    ctx.fillStyle = fallbackCol || '#121024';
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
   // Safe wrappers for window.LemonBox helpers
   function getBoxHelper() {
     if (window.LemonBox && typeof window.LemonBox.drawPixelBox === 'function') {
       return window.LemonBox.drawPixelBox;
+    }
+    if (window.PixelArt && typeof window.PixelArt.drawNotchedBox === 'function') {
+      return function (ctx, x, y, w, h, fill, border, shadow) {
+        window.PixelArt.drawNotchedBox(ctx, x, y, w, h, fill, border, shadow);
+      };
     }
     return function (ctx, x, y, w, h, fill, border, shadow) {
       var rx = Math.round(x);
@@ -130,7 +221,7 @@
       }
       ctx.fillStyle = border || '#3A4478';
       ctx.fillRect(rx, ry, rw, rh);
-      ctx.fillStyle = fill || '#1B1E38';
+      ctx.fillStyle = fill || '#1B1936';
       ctx.fillRect(rx + 3, ry + 3, rw - 6, rh - 6);
     };
   }
@@ -147,10 +238,10 @@
       ctx.textBaseline = 'middle';
       if (outlineColor) {
         ctx.fillStyle = outlineColor;
-        ctx.fillText(String(text), x + 1, y + 1);
+        ctx.fillText(String(text), Math.round(x) + 1, Math.round(y) + 1);
       }
       ctx.fillStyle = color || '#FFFFFF';
-      ctx.fillText(String(text), x, y);
+      ctx.fillText(String(text), Math.round(x), Math.round(y));
       ctx.restore();
     };
   }
@@ -167,10 +258,10 @@
         if (!col) continue;
         ctx.fillStyle = col;
         ctx.fillRect(
-          Math.floor(x + c * pixelScale),
-          Math.floor(y + r * pixelScale),
-          Math.ceil(pixelScale + 0.15),
-          Math.ceil(pixelScale + 0.15)
+          Math.round(x + c * pixelScale),
+          Math.round(y + r * pixelScale),
+          Math.max(1, Math.round(pixelScale)),
+          Math.max(1, Math.round(pixelScale))
         );
       }
     }
@@ -978,20 +1069,22 @@
     // ==================== RENDERING ====================
 
     function renderBackground(ctx) {
-      var grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-      grad.addColorStop(0, '#121324');
-      grad.addColorStop(0.5, '#161932');
-      grad.addColorStop(1, '#101222');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      ctx.fillStyle = '#121024';
+      ctx.fillRect(0, 0, LOGICAL_W, 140);
+      drawDitherBand(ctx, 0, 140, LOGICAL_W, 64, '#121024', '#1B1936');
+      ctx.fillStyle = '#1B1936';
+      ctx.fillRect(0, 204, LOGICAL_W, 232);
+      drawDitherBand(ctx, 0, 436, LOGICAL_W, 64, '#1B1936', '#121024');
+      ctx.fillStyle = '#121024';
+      ctx.fillRect(0, 500, LOGICAL_W, LOGICAL_H - 500);
 
       // Subtle 32-bit cyber grid lines
-      ctx.fillStyle = 'rgba(0, 240, 255, 0.04)';
+      ctx.fillStyle = 'rgba(0, 240, 255, 0.045)';
       for (var gx = 0; gx < LOGICAL_W; gx += 20) {
-        ctx.fillRect(gx, 0, 1, LOGICAL_H);
+        ctx.fillRect(gx, 0, 2, LOGICAL_H);
       }
       for (var gy = 0; gy < LOGICAL_H; gy += 20) {
-        ctx.fillRect(0, gy, LOGICAL_W, 1);
+        ctx.fillRect(0, gy, LOGICAL_W, 2);
       }
 
       // Floating neon dust pixels
@@ -1000,7 +1093,7 @@
         var alpha = 0.18 + 0.32 * (0.5 + 0.5 * Math.sin(animTime * 3.2 + st.phase));
         ctx.globalAlpha = alpha;
         ctx.fillStyle = st.color;
-        ctx.fillRect(Math.floor(st.x), Math.floor(st.y), st.size, st.size);
+        ctx.fillRect(Math.round(st.x), Math.round(st.y), st.size, st.size);
       }
       ctx.globalAlpha = 1;
     }
@@ -1105,9 +1198,8 @@
         ctx.globalAlpha = 1;
       }
 
-      // Ground pixel shadow
-      ctx.fillStyle = '#070812';
-      ctx.fillRect(x0 + 3, y0 + h - 1, w - 2, 5);
+      // Stepped deep indigo-purple contact shadow
+      drawContactShadow(ctx, Math.round(cx), y0 + h + 1, Math.max(6, Math.round(w * 0.44)), 3);
 
       // Crisp dark pixel outline silhouette
       ctx.fillStyle = '#090A14';
@@ -1151,7 +1243,8 @@
       var round = rounds[roundIndex] || { count: 0, cubes: [], cellMap: [] };
       var stageBorder = phase === 'SHOW' ? '#00F0FF' : (phase === 'GUESS' ? '#4C5999' : '#00FF9D');
 
-      drawBox(ctx, STAGE_X, STAGE_Y, STAGE_W, STAGE_H, '#12152A', stageBorder, '#090A14');
+      drawBox(ctx, STAGE_X, STAGE_Y, STAGE_W, STAGE_H, '#121024', stageBorder, '#121024');
+      drawTileRect(ctx, STAGE_X + 3, STAGE_Y + 29, STAGE_W - 6, STAGE_H - 32, 'grid', '#121024');
 
       // Subtle top holo-header strip inside stage (y: 89..111)
       ctx.fillStyle = '#181C38';
@@ -1652,14 +1745,7 @@
         var alpha = clamp(ring.life / ring.maxLife, 0, 1);
         ctx.save();
         ctx.globalAlpha = alpha * 0.85;
-        ctx.strokeStyle = ring.color;
-        ctx.lineWidth = 3;
-        ctx.strokeRect(
-          Math.round(ring.x - ring.r),
-          Math.round(ring.y - ring.r),
-          Math.round(ring.r * 2),
-          Math.round(ring.r * 2)
-        );
+        drawPixelRing(ctx, Math.round(ring.x), Math.round(ring.y), Math.round(ring.r), ring.color, 4);
         ctx.restore();
       }
 
@@ -1674,6 +1760,7 @@
 
     function render(ctx) {
       if (!ctx || destroyed) return;
+      enforceCrisp(ctx);
       var localSt = getLocalState();
 
       renderBackground(ctx);

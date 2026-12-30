@@ -196,11 +196,68 @@
     };
   }
 
-  // Safe wrappers for LemonBox helpers
+  // Safe wrappers for LemonBox & PixelArt helpers
+  function getPA() {
+    return (typeof window !== 'undefined' && window.PixelArt) ? window.PixelArt : null;
+  }
+
+  function pxStrokeCircle(ctx, cx, cy, r, col, thick) {
+    var PA = getPA();
+    var rx = Math.round(cx);
+    var ry = Math.round(cy);
+    var rr = Math.max(1, Math.round(r));
+    var t = Math.max(2, Math.round(thick || 2));
+    if (PA && typeof PA.strokePixelCircle === 'function') {
+      PA.strokePixelCircle(ctx, rx, ry, rr, col, t);
+      return;
+    }
+    var s = 2;
+    var steps = Math.max(16, Math.round((Math.PI * 2 * rr) / s));
+    var half = Math.floor(t / 2);
+    ctx.fillStyle = col || '#00F0FF';
+    for (var i = 0; i < steps; i++) {
+      var a = (Math.PI * 2 * i) / steps;
+      var pxX = Math.round((rx + Math.cos(a) * rr) / s) * s;
+      var pxY = Math.round((ry + Math.sin(a) * rr) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, t, t);
+    }
+  }
+
+  function pxDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    var PA = getPA();
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    if (PA && typeof PA.fillDitherBand === 'function') {
+      PA.fillDitherBand(ctx, rx, ry, rw, rh, topCol, botCol);
+      return;
+    }
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.fillStyle = botCol;
+    var s = 2;
+    var halfY = ry + Math.round(rh * 0.5);
+    for (var py = ry; py < ry + rh; py += s) {
+      if (py >= halfY) {
+        ctx.fillRect(rx, py, rw, s);
+      } else if (py >= ry + Math.round(rh * 0.25)) {
+        for (var pxX = rx + ((py / s) % 2) * s; pxX < rx + rw; pxX += s * 2) {
+          ctx.fillRect(pxX, py, s, s);
+        }
+      }
+    }
+  }
+
   function drawBox(ctx, x, y, w, h, fill, border, shadow) {
     var LB = window.LemonBox;
     if (LB && typeof LB.drawPixelBox === 'function') {
       LB.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
+      return;
+    }
+    var PA = getPA();
+    if (PA && typeof PA.drawNotchedBox === 'function') {
+      PA.drawNotchedBox(ctx, x, y, w, h, fill, border, shadow);
       return;
     }
     var rx = Math.round(x);
@@ -736,20 +793,61 @@
     }
 
     // --- Rendering helpers ---
-    function drawBoothBackground(ctx, beatPhase) {
-      // Base nightclub dark gradient
-      var grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-      grad.addColorStop(0, '#0D0820');
-      grad.addColorStop(0.45, '#120B2B');
-      grad.addColorStop(1, '#080614');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    var boothBgCache = null;
 
-      // Subtle beat-pulsing diagonal stage laser beams
+    function buildBoothBgCache() {
+      if (typeof document === 'undefined' || !document.createElement) return null;
+      var cv = document.createElement('canvas');
+      cv.width = LOGICAL_W;
+      cv.height = LOGICAL_H;
+      var c = cv.getContext('2d');
+      if (!c) return null;
+      c.imageSmoothingEnabled = false;
+      var PA = getPA();
+      if (PA && typeof PA.enforceCrisp === 'function') PA.enforceCrisp(c);
+
+      // Base nightclub dark pixel-dithered backdrop (zero linearGradient)
+      c.fillStyle = '#0D0820';
+      c.fillRect(0, 0, LOGICAL_W, 180);
+      pxDitherBand(c, 0, 180, LOGICAL_W, 110, '#0D0820', '#161033');
+      c.fillStyle = '#161033';
+      c.fillRect(0, 290, LOGICAL_W, 110);
+      pxDitherBand(c, 0, 400, LOGICAL_W, 120, '#161033', '#121024');
+      c.fillStyle = '#121024';
+      c.fillRect(0, 520, LOGICAL_W, LOGICAL_H - 520);
+
+      // Subtle pre-baked tile grid texture
+      if (PA && typeof PA.fillTileTexture === 'function') {
+        c.save();
+        c.globalAlpha = 0.24;
+        PA.fillTileTexture(c, 10, 10, 340, LOGICAL_H - 20, 'grid');
+        c.restore();
+      }
+      return cv;
+    }
+
+    function drawBoothBackground(ctx, beatPhase) {
+      if (!boothBgCache) {
+        boothBgCache = buildBoothBgCache();
+      }
+      if (boothBgCache) {
+        ctx.drawImage(boothBgCache, 0, 0);
+      } else {
+        ctx.fillStyle = '#0D0820';
+        ctx.fillRect(0, 0, LOGICAL_W, 200);
+        pxDitherBand(ctx, 0, 200, LOGICAL_W, 96, '#0D0820', '#161033');
+        ctx.fillStyle = '#161033';
+        ctx.fillRect(0, 296, LOGICAL_W, 120);
+        pxDitherBand(ctx, 0, 416, LOGICAL_W, 96, '#161033', '#121024');
+        ctx.fillStyle = '#121024';
+        ctx.fillRect(0, 512, LOGICAL_W, LOGICAL_H - 512);
+      }
+
+      // Subtle beat-pulsing diagonal stage laser beams (snapped to pixel grid)
       var pulse = Math.pow(Math.max(0, 1 - beatPhase), 2.5);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      var sway = Math.sin(elapsed * 1.1) * 28;
+      var sway = Math.round(Math.sin(elapsed * 1.1) * 28);
 
       ctx.fillStyle = 'rgba(179, 102, 255, ' + (0.045 + pulse * 0.05).toFixed(3) + ')';
       ctx.beginPath();
@@ -769,9 +867,9 @@
       ctx.restore();
 
       // Subtle pixel grid texture
-      ctx.fillStyle = 'rgba(179, 102, 255, 0.04)';
+      ctx.fillStyle = 'rgba(179, 102, 255, 0.05)';
       for (var gy = 16; gy < LOGICAL_H; gy += 24) {
-        ctx.fillRect(10, gy, 340, 1);
+        ctx.fillRect(10, gy, 340, 2);
       }
 
       // Booth flash overlay on DROP
@@ -1336,18 +1434,14 @@
     }
 
     function drawFxLayer(ctx) {
-      // Shockwaves
+      // Stepped pixel shockwaves (zero ctx.arc)
       for (var i = 0; i < shockwaves.length; i++) {
         var sw = shockwaves[i];
         var prog = 1 - (sw.life / sw.maxLife);
-        var rad = lerp(12, sw.maxR, prog);
+        var rad = Math.round(lerp(12, sw.maxR, prog));
         ctx.save();
         ctx.globalAlpha = clamp(sw.life / sw.maxLife, 0, 1) * 0.7;
-        ctx.strokeStyle = sw.color;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(sw.x, sw.y, rad, 0, Math.PI * 2);
-        ctx.stroke();
+        pxStrokeCircle(ctx, Math.round(sw.x), Math.round(sw.y), rad, sw.color, 4);
         ctx.restore();
       }
 
@@ -1479,6 +1573,11 @@
 
       render: function (ctx) {
         if (!ctx) return;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        var PA = getPA();
+        if (PA && typeof PA.enforceCrisp === 'function') PA.enforceCrisp(ctx);
+
         var beatPhase = (beatTime % beatPeriod) / beatPeriod;
         var beatPulse = Math.pow(Math.max(0, 1 - beatPhase), 2.2);
         var local = getLocalState();
@@ -1487,7 +1586,7 @@
         drawTopBanner(ctx, local, beatPulse);
 
         // Main DJ console frame (y: 74..508)
-        drawBox(ctx, FIELD_X, FIELD_Y, FIELD_W, FIELD_H, '#0F0C24', '#382C6B', '#05040D');
+        drawBox(ctx, FIELD_X, FIELD_Y, FIELD_W, FIELD_H, '#0F0C24', '#382C6B', '#121024');
 
         drawOscilloscope(ctx, local, beatPulse);
 
@@ -1500,6 +1599,7 @@
         drawDropButton(ctx, local, beatPulse);
         drawFxLayer(ctx);
         drawScoreboard(ctx);
+        ctx.restore();
       },
 
       onPointerDown: function (x, y) {

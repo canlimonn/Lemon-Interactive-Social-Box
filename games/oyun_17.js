@@ -165,9 +165,96 @@
     return px >= rx && px <= rx + rw && py >= ry && py <= ry + rh;
   }
 
+  function enforceCrisp(ctx) {
+    if (window.PixelArt && typeof window.PixelArt.enforceCrisp === 'function') {
+      window.PixelArt.enforceCrisp(ctx);
+      return;
+    }
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  function drawDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillDitherBand === 'function') {
+      window.PixelArt.fillDitherBand(ctx, x, y, w, h, topCol, botCol);
+      return;
+    }
+    var s = 2;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.fillStyle = botCol;
+    var rows = Math.max(1, Math.ceil(rh / s));
+    for (var r = 0; r < rows; r++) {
+      var ratio = r / Math.max(1, rows - 1);
+      if (ratio >= 0.75) {
+        ctx.fillRect(rx, ry + r * s, rw, s);
+      } else if (ratio >= 0.25) {
+        var step = ratio >= 0.5 ? s * 2 : s * 4;
+        var off = (r % 2) * s;
+        for (var cx = off; cx < rw; cx += step) {
+          ctx.fillRect(rx + cx, ry + r * s, s, s);
+        }
+      }
+    }
+  }
+
+  function drawDitherRadial(ctx, cx, cy, r, col, density) {
+    if (window.PixelArt && typeof window.PixelArt.fillDitherRadial === 'function') {
+      window.PixelArt.fillDitherRadial(ctx, cx, cy, r, col, density);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(2, Math.round(r / s));
+    ctx.fillStyle = col;
+    for (var dy = -gr; dy <= gr; dy++) {
+      for (var dx = -gr; dx <= gr; dx++) {
+        if ((dx * dx + dy * dy) <= gr * gr && ((dx + dy) & 1) === 0) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function drawContactShadow(ctx, cx, cy, rx, ry) {
+    if (window.PixelArt && typeof window.PixelArt.drawContactShadow === 'function') {
+      window.PixelArt.drawContactShadow(ctx, cx, cy, rx, ry);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(2, Math.round((rx || 16) / s));
+    var gry = Math.max(1, Math.round((ry || 5) / s));
+    ctx.fillStyle = '#16112E';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
+    }
+  }
+
+  function drawTileRect(ctx, x, y, w, h, tileName, fallbackCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillTileTexture === 'function') {
+      window.PixelArt.fillTileTexture(ctx, x, y, w, h, tileName);
+      return;
+    }
+    ctx.fillStyle = fallbackCol || '#1B1936';
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
   function drawBox(ctx, x, y, w, h, fill, border, shadow) {
     if (window.LemonBox && typeof window.LemonBox.drawPixelBox === 'function') {
       window.LemonBox.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
+      return;
+    }
+    if (window.PixelArt && typeof window.PixelArt.drawNotchedBox === 'function') {
+      window.PixelArt.drawNotchedBox(ctx, x, y, w, h, fill, border, shadow);
       return;
     }
     var ix = Math.round(x);
@@ -178,7 +265,7 @@
       ctx.fillStyle = shadow;
       ctx.fillRect(ix + 3, iy + 3, iw, ih);
     }
-    ctx.fillStyle = fill || '#1B1E38';
+    ctx.fillStyle = fill || '#1B1936';
     ctx.fillRect(ix, iy, iw, ih);
     if (border) {
       ctx.fillStyle = border;
@@ -1202,26 +1289,26 @@
     // ==================== RENDERING ====================
 
     function renderBackground(ctx, isBig) {
-      var grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-      if (isBig) {
-        grad.addColorStop(0, '#1F1830');
-        grad.addColorStop(0.5, '#171832');
-        grad.addColorStop(1, '#101222');
-      } else {
-        grad.addColorStop(0, '#121324');
-        grad.addColorStop(0.5, '#171A33');
-        grad.addColorStop(1, '#101222');
-      }
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      var topCol = isBig ? '#1F1830' : '#121024';
+      var midCol = isBig ? '#1D1A38' : '#1B1936';
+      var botCol = '#121024';
+
+      ctx.fillStyle = topCol;
+      ctx.fillRect(0, 0, LOGICAL_W, 136);
+      drawDitherBand(ctx, 0, 136, LOGICAL_W, 64, topCol, midCol);
+      ctx.fillStyle = midCol;
+      ctx.fillRect(0, 200, LOGICAL_W, 240);
+      drawDitherBand(ctx, 0, 440, LOGICAL_W, 64, midCol, botCol);
+      ctx.fillStyle = botCol;
+      ctx.fillRect(0, 504, LOGICAL_W, LOGICAL_H - 504);
 
       // Crisp 20px subtle grid
-      ctx.fillStyle = isBig ? 'rgba(255, 230, 0, 0.045)' : 'rgba(100, 120, 195, 0.04)';
+      ctx.fillStyle = isBig ? 'rgba(255, 230, 0, 0.05)' : 'rgba(100, 120, 195, 0.045)';
       for (var gx = 0; gx < LOGICAL_W; gx += 20) {
-        ctx.fillRect(gx, 0, 1, LOGICAL_H);
+        ctx.fillRect(gx, 0, 2, LOGICAL_H);
       }
       for (var gy = 0; gy < LOGICAL_H; gy += 20) {
-        ctx.fillRect(0, gy, LOGICAL_W, 1);
+        ctx.fillRect(0, gy, LOGICAL_W, 2);
       }
 
       // Floating neon pixel dust
@@ -1230,7 +1317,7 @@
         var a = 0.18 + 0.32 * (0.5 + 0.5 * Math.sin(animTime * 3.0 + st.phase));
         ctx.globalAlpha = a;
         ctx.fillStyle = isBig && i % 2 === 0 ? '#FFE600' : st.color;
-        ctx.fillRect(Math.floor(st.x), Math.floor(st.y), st.size, st.size);
+        ctx.fillRect(Math.round(st.x), Math.round(st.y), st.size, st.size);
       }
       ctx.globalAlpha = 1;
     }
@@ -1318,8 +1405,9 @@
         : (isBig ? '#FFE600' : '#3E4A84');
       drawBox(ctx, TABLE_X, TABLE_Y, TABLE_W, TABLE_H, '#161A33', borderCol, '#090A14');
 
-      // Inner dark felt auction surface
-      ctx.fillStyle = '#11152A';
+      // Inner dark textured auction felt surface
+      drawTileRect(ctx, TABLE_X + 6, TABLE_Y + 6, TABLE_W - 12, TABLE_H - 12, 'grid', '#121024');
+      ctx.fillStyle = 'rgba(18, 16, 36, 0.45)';
       ctx.fillRect(TABLE_X + 6, TABLE_Y + 6, TABLE_W - 12, TABLE_H - 12);
       ctx.fillStyle = isBig ? 'rgba(255, 230, 0, 0.14)' : 'rgba(65, 82, 145, 0.25)';
       ctx.fillRect(TABLE_X + 6, TABLE_Y + 6, TABLE_W - 12, 2);
@@ -1370,14 +1458,12 @@
         ? -Math.round(Math.sin(chestBounce * Math.PI) * 7)
         : Math.round(Math.sin(animTime * 4) * 1.5);
 
-      // Glow behind chest
+      // Bayer-dithered radial glow behind chest + stepped pixel contact shadow
       if (isBig || phase === 'reveal' || phase === 'final_bonus') {
-        var glowAlpha = 0.14 + 0.08 * Math.sin(animTime * 8);
-        ctx.fillStyle = isBig
-          ? 'rgba(255, 230, 0, ' + glowAlpha.toFixed(3) + ')'
-          : 'rgba(0, 240, 255, ' + glowAlpha.toFixed(3) + ')';
-        ctx.fillRect(chestX - 30, chestY - 22, 60, 44);
+        var glowDens = 0.26 + 0.12 * Math.sin(animTime * 8);
+        drawDitherRadial(ctx, chestX, chestY, 34, isBig ? '#FFE600' : '#00F0FF', glowDens);
       }
+      drawContactShadow(ctx, chestX, chestY + 18, 22, 5);
 
       var chestSprite = (phase === 'reveal' || phase === 'final_bonus' || phase === 'done')
         ? SPRITE_CHEST_OPEN
@@ -1859,10 +1945,11 @@
           drawText(ctx, 'SEN', cx + 15, SCORE_Y + 14, 7, '#FFE600', 'center', '#090A14');
         }
 
-        // Avatar (using p.avatarId strictly)
+        // Avatar (using p.avatarId strictly) + stepped contact shadow
         var avatarId = typeof pl.avatarId === 'number' ? pl.avatarId : i;
+        drawContactShadow(ctx, center, SCORE_Y + 43, 13, 4);
         if (typeof api.drawAvatar === 'function') {
-          api.drawAvatar(ctx, avatarId, center - 16, SCORE_Y + 12, 32);
+          api.drawAvatar(ctx, avatarId, Math.round(center - 16), SCORE_Y + 12, 32);
         }
 
         // 7-char Player Name (y = 569)
@@ -1909,13 +1996,14 @@
         var sp = sparkles[i];
         ctx.globalAlpha = clamp(sp.life / sp.maxLife, 0, 1);
         ctx.fillStyle = sp.color;
-        ctx.fillRect(Math.floor(sp.x), Math.floor(sp.y), sp.size, sp.size);
+        ctx.fillRect(Math.round(sp.x), Math.round(sp.y), sp.size, sp.size);
       }
       ctx.globalAlpha = 1;
     }
 
     function render(ctx) {
       if (destroyed) return;
+      enforceCrisp(ctx);
       var cfg = getRoundConfig(roundIndex);
       var localSt = getLocalState();
 

@@ -91,10 +91,21 @@
     }
   };
 
-  // Safe helpers for LemonBox pixel draw primitives
+  // Safe helpers for LemonBox / PixelArt pixel draw primitives
+  var FALLBACK_BAYER4 = [
+    [0, 8, 2, 10],
+    [12, 4, 14, 6],
+    [3, 11, 1, 9],
+    [15, 7, 13, 5]
+  ];
+
   function drawBox(ctx, x, y, w, h, fill, border, shadow) {
     if (window.LemonBox && typeof window.LemonBox.drawPixelBox === 'function') {
       window.LemonBox.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
+      return;
+    }
+    if (window.PixelArt && typeof window.PixelArt.drawNotchedBox === 'function') {
+      window.PixelArt.drawNotchedBox(ctx, x, y, w, h, fill, border, shadow);
       return;
     }
     var ix = Math.round(x);
@@ -105,7 +116,7 @@
       ctx.fillStyle = shadow;
       ctx.fillRect(ix + 2, iy + 3, iw, ih);
     }
-    ctx.fillStyle = fill || '#1B1E38';
+    ctx.fillStyle = fill || '#1B1936';
     ctx.fillRect(ix, iy, iw, ih);
     if (border) {
       ctx.fillStyle = border;
@@ -113,6 +124,65 @@
       ctx.fillRect(ix, iy + ih - 2, iw, 2);
       ctx.fillRect(ix, iy, 2, ih);
       ctx.fillRect(ix + iw - 2, iy, 2, ih);
+    }
+  }
+
+  function pxDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillDitherBand === 'function') {
+      window.PixelArt.fillDitherBand(ctx, x, y, w, h, topCol, botCol);
+      return;
+    }
+    var s = 2;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, rh);
+    var cols = Math.ceil(rw / s);
+    var rows = Math.ceil(rh / s);
+    ctx.fillStyle = botCol;
+    for (var r = 0; r < rows; r++) {
+      var thr = Math.floor((rows <= 1 ? 0.5 : r / (rows - 1)) * 16);
+      if (thr <= 0) continue;
+      if (thr >= 16) {
+        ctx.fillRect(rx, ry + r * s, rw, s);
+        continue;
+      }
+      var bRow = FALLBACK_BAYER4[r & 3];
+      for (var c = 0; c < cols; c++) {
+        if (bRow[c & 3] < thr) {
+          ctx.fillRect(rx + c * s, ry + r * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxTileTexture(ctx, x, y, w, h, tileName, fallbackCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillTileTexture === 'function') {
+      window.PixelArt.fillTileTexture(ctx, x, y, w, h, tileName);
+      return;
+    }
+    ctx.fillStyle = fallbackCol || '#121024';
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  function pxContactShadow(ctx, cx, cy, rx, ry) {
+    if (window.PixelArt && typeof window.PixelArt.drawContactShadow === 'function') {
+      window.PixelArt.drawContactShadow(ctx, cx, cy, rx, ry);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(1, Math.round(rx / s));
+    var gry = Math.max(1, Math.round(ry / s));
+    ctx.fillStyle = '#16112E';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
     }
   }
 
@@ -869,16 +939,15 @@
     // ---- Rendering helpers ----
 
     function renderOuterBackdrop(ctx) {
-      ctx.fillStyle = '#121324';
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      pxTileTexture(ctx, 0, 0, LOGICAL_W, LOGICAL_H, 'grid', '#121024');
 
-      // Subtle retro pixel grid
-      ctx.fillStyle = '#191C36';
+      // Subtle retro pixel grid accent
+      ctx.fillStyle = 'rgba(66, 70, 122, 0.22)';
       for (var gx = 0; gx < LOGICAL_W; gx += 20) {
-        ctx.fillRect(gx, 0, 1, LOGICAL_H);
+        ctx.fillRect(gx, 0, 2, LOGICAL_H);
       }
       for (var gy = 0; gy < LOGICAL_H; gy += 20) {
-        ctx.fillRect(0, gy, LOGICAL_W, 1);
+        ctx.fillRect(0, gy, LOGICAL_W, 2);
       }
 
       // Final 10s neon side alert bars
@@ -1012,13 +1081,11 @@
       ctx.rect(STAGE_X, STAGE_Y, STAGE_W, STAGE_H);
       ctx.clip();
 
-      // Altitude-tinted deep night indigo gradient
+      // Altitude-tinted deep night indigo 4x4 Bayer dither transition
       var altFactor = clamp(camY / 600, 0, 1);
-      var grad = ctx.createLinearGradient(0, STAGE_Y, 0, STAGE_Y + STAGE_H);
-      grad.addColorStop(0, altFactor > 0.5 ? '#09091A' : '#0D1026');
-      grad.addColorStop(1, altFactor > 0.5 ? '#1B143D' : '#1E234A');
-      ctx.fillStyle = grad;
-      ctx.fillRect(STAGE_X, STAGE_Y, STAGE_W, STAGE_H);
+      var skyTop = altFactor > 0.5 ? '#121024' : '#14122B';
+      var skyBot = altFactor > 0.5 ? '#1B1936' : '#242754';
+      pxDitherBand(ctx, STAGE_X, STAGE_Y, STAGE_W, STAGE_H, skyTop, skyBot);
 
       // Parallax star field
       for (var i = 0; i < stars.length; i++) {
@@ -1027,7 +1094,7 @@
         var sy = STAGE_Y + (((st.y + camY * st.speed) % (STAGE_H + 80)) + (STAGE_H + 80)) % (STAGE_H + 80) - 20;
         ctx.globalAlpha = 0.35 + twinkle * 0.6;
         ctx.fillStyle = st.color;
-        ctx.fillRect(st.x, Math.round(sy), st.size, st.size);
+        ctx.fillRect(Math.round(st.x), Math.round(sy), st.size, st.size);
       }
       ctx.globalAlpha = 1;
 
@@ -1075,8 +1142,8 @@
       // Ground neon floor slab
       var groundY = Math.round(worldToScreenY(0));
       if (groundY < STAGE_Y + STAGE_H + 20) {
-        ctx.fillStyle = '#090B17';
-        ctx.fillRect(STAGE_X, groundY, STAGE_W, STAGE_Y + STAGE_H - groundY + 20);
+        var floorH = Math.max(4, STAGE_Y + STAGE_H - groundY + 20);
+        pxTileTexture(ctx, STAGE_X, groundY, STAGE_W, floorH, 'metal', '#121024');
         ctx.fillStyle = '#00F0FF';
         ctx.fillRect(STAGE_X, groundY, STAGE_W, 3);
         ctx.fillStyle = '#1E274F';
@@ -1084,6 +1151,7 @@
           ctx.fillRect(tx, groundY + 8, 12, 4);
           ctx.fillRect(tx + 6, groundY + 18, 12, 4);
         }
+        pxContactShadow(ctx, Math.round(STAGE_CENTER_X), groundY + 4, Math.round(BASE_W * 0.52), 4);
       }
 
       // Render local player's tower
@@ -1177,7 +1245,7 @@
         var fAlpha = clamp(fp.life / fp.maxLife, 0, 1);
         ctx.save();
         ctx.globalAlpha = fAlpha;
-        ctx.translate(fp.x + fp.w / 2, fsy + fp.h / 2);
+        ctx.translate(Math.round(fp.x + fp.w / 2), Math.round(fsy + fp.h / 2));
         ctx.rotate(fp.angle);
         drawPixelSlab(ctx, -fp.w / 2, -fp.h / 2, fp.w, fp.h, fp.colorIdx, false, false, fp.isMiss ? 0.35 : 0, false);
         ctx.restore();
@@ -1431,6 +1499,10 @@
 
     function render(ctx) {
       if (destroyed) return;
+      ctx.imageSmoothingEnabled = false;
+      if (window.PixelArt && typeof window.PixelArt.enforceCrisp === 'function') {
+        window.PixelArt.enforceCrisp(ctx);
+      }
       renderOuterBackdrop(ctx);
       renderTopBand(ctx);
       renderStage(ctx);

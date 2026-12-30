@@ -139,10 +139,129 @@
     };
   }
 
+  function getPA() {
+    return window.PixelArt || null;
+  }
+
+  function enforcePixelCrisp(ctx) {
+    var PA = getPA();
+    if (PA && typeof PA.enforceCrisp === 'function') {
+      PA.enforceCrisp(ctx);
+      return;
+    }
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  function pxStrokeCircle(ctx, cx, cy, r, col, thick) {
+    var PA = getPA();
+    if (PA && typeof PA.strokePixelCircle === 'function') {
+      PA.strokePixelCircle(ctx, Math.round(cx), Math.round(cy), Math.round(r), col, thick || 2);
+      return;
+    }
+    var s = 2;
+    var steps = Math.max(16, Math.ceil((Math.PI * 2 * Math.max(4, r)) / s));
+    var t = Math.max(s, Math.round((thick || s) / s) * s);
+    var half = Math.floor(t / 2);
+    ctx.fillStyle = col;
+    for (var i = 0; i < steps; i++) {
+      var a = (Math.PI * 2 * i) / steps;
+      var pxX = Math.round((cx + Math.cos(a) * r) / s) * s;
+      var pxY = Math.round((cy + Math.sin(a) * r) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, t, t);
+    }
+  }
+
+  function pxDrawArc(ctx, cx, cy, r, startAng, endAng, col, thick) {
+    var PA = getPA();
+    if (PA && typeof PA.drawPixelArc === 'function') {
+      PA.drawPixelArc(ctx, Math.round(cx), Math.round(cy), Math.round(r), startAng, endAng, col, thick || 2);
+      return;
+    }
+    var s = 2;
+    var steps = Math.max(10, Math.ceil((Math.abs(endAng - startAng) * Math.max(8, r)) / s));
+    var t = Math.max(s, Math.round((thick || s) / s) * s);
+    var half = Math.floor(t / 2);
+    ctx.fillStyle = col;
+    for (var i = 0; i <= steps; i++) {
+      var a = startAng + (endAng - startAng) * (i / steps);
+      var pxX = Math.round((cx + Math.cos(a) * r) / s) * s;
+      var pxY = Math.round((cy + Math.sin(a) * r) / s) * s;
+      ctx.fillRect(pxX - half, pxY - half, t, t);
+    }
+  }
+
+  function pxDrawLine(ctx, x0, y0, x1, y1, col, thick) {
+    var PA = getPA();
+    if (PA && typeof PA.drawPixelLine === 'function') {
+      PA.drawPixelLine(ctx, Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1), col, thick || 2);
+      return;
+    }
+    var s = 2;
+    var gx0 = Math.round(x0 / s);
+    var gy0 = Math.round(y0 / s);
+    var gx1 = Math.round(x1 / s);
+    var gy1 = Math.round(y1 / s);
+    var dx = Math.abs(gx1 - gx0);
+    var dy = Math.abs(gy1 - gy0);
+    var sx = gx0 < gx1 ? 1 : -1;
+    var sy = gy0 < gy1 ? 1 : -1;
+    var err = dx - dy;
+    var t = Math.max(s, Math.round((thick || s) / s) * s);
+    ctx.fillStyle = col;
+    var guard = 0;
+    while (guard++ < 1000) {
+      ctx.fillRect(gx0 * s, gy0 * s, t, t);
+      if (gx0 === gx1 && gy0 === gy1) break;
+      var e2 = err * 2;
+      if (e2 > -dy) { err -= dy; gx0 += sx; }
+      if (e2 < dx) { err += dx; gy0 += sy; }
+    }
+  }
+
+  function pxContactShadow(ctx, cx, cy, rx, ry) {
+    var PA = getPA();
+    if (PA && typeof PA.drawContactShadow === 'function') {
+      PA.drawContactShadow(ctx, Math.round(cx), Math.round(cy), Math.round(rx), Math.round(ry));
+      return;
+    }
+    var rX = Math.max(4, Math.round(rx));
+    var rY = Math.max(2, Math.round(ry));
+    ctx.fillStyle = '#16112E';
+    ctx.fillRect(Math.round(cx - rX), Math.round(cy - rY / 2), rX * 2, rY);
+  }
+
+  function pxDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    var PA = getPA();
+    if (PA && typeof PA.fillDitherBand === 'function') {
+      PA.fillDitherBand(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), topCol, botCol);
+      return;
+    }
+    ctx.fillStyle = topCol;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h / 2));
+    ctx.fillStyle = botCol;
+    ctx.fillRect(Math.round(x), Math.round(y + h / 2), Math.round(w), Math.round(h - h / 2));
+  }
+
+  function pxDitherRadial(ctx, cx, cy, r, col, density) {
+    var PA = getPA();
+    if (PA && typeof PA.fillDitherRadial === 'function') {
+      PA.fillDitherRadial(ctx, Math.round(cx), Math.round(cy), Math.round(r), col, density);
+      return;
+    }
+    var rr = Math.round(r * 0.7);
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(cx - rr), Math.round(cy - rr), rr * 2, rr * 2);
+  }
+
   function drawBox(ctx, x, y, w, h, fill, border, shadow) {
     var LB = window.LemonBox;
     if (LB && typeof LB.drawPixelBox === 'function') {
-      LB.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
+      LB.drawPixelBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, shadow);
+      return;
+    }
+    var PA = getPA();
+    if (PA && typeof PA.drawNotchedBox === 'function') {
+      PA.drawNotchedBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill || '#1B1E38', border, shadow);
       return;
     }
     var rx = Math.round(x);
@@ -1339,11 +1458,12 @@
     // --- 32-Bit Modern Pixel Art Rendering ---
 
     function renderBackdrop(ctx) {
-      ctx.fillStyle = '#0B0C18';
+      ctx.fillStyle = '#121024';
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-      // Subtle retro diner checkerboard accent stripes on outer edges
-      ctx.fillStyle = '#121324';
+      // Subtle Bayer-dithered retro diner backdrop
+      pxDitherBand(ctx, 0, 0, LOGICAL_W, 140, '#1B1936', '#121024');
+      ctx.fillStyle = '#16152E';
       for (var y = 0; y < LOGICAL_H; y += 16) {
         ctx.fillRect(0, y, LOGICAL_W, 8);
       }
@@ -1427,8 +1547,15 @@
       ctx.fillRect(STAGE_X, 276, STAGE_W, 14);
       ctx.fillStyle = '#384173';
       ctx.fillRect(STAGE_X, 276, STAGE_W, 4);
-      ctx.fillStyle = '#121426';
-      ctx.fillRect(STAGE_X, 290, STAGE_W, STAGE_Y + STAGE_H - 290);
+      var PA = getPA();
+      if (PA && typeof PA.fillTileTexture === 'function') {
+        PA.fillTileTexture(ctx, STAGE_X, 290, STAGE_W, STAGE_Y + STAGE_H - 290, 'metal');
+        ctx.fillStyle = 'rgba(18, 16, 36, 0.52)';
+        ctx.fillRect(STAGE_X, 290, STAGE_W, STAGE_Y + STAGE_H - 290);
+      } else {
+        ctx.fillStyle = '#121426';
+        ctx.fillRect(STAGE_X, 290, STAGE_W, STAGE_Y + STAGE_H - 290);
+      }
 
       // Neon under-counter trim
       ctx.fillStyle = '#00F0FF';
@@ -1436,74 +1563,80 @@
     }
 
     function drawPixelBurger(ctx, cx, cy, showSauce, sauceType, showTopBun, topBunOffsetY) {
+      var bx = Math.round(cx);
+      var by0 = Math.round(cy);
+
+      // Stepped elliptical contact shadow under plate
+      pxContactShadow(ctx, bx, by0 + 52, 74, 10);
+
       // Plate
-      ctx.fillStyle = '#090A14';
-      ctx.fillRect(cx - 72, cy + 40, 144, 14);
+      ctx.fillStyle = '#121024';
+      ctx.fillRect(bx - 72, by0 + 40, 144, 14);
       ctx.fillStyle = '#D9E0F7';
-      ctx.fillRect(cx - 68, cy + 36, 136, 12);
+      ctx.fillRect(bx - 68, by0 + 36, 136, 12);
       ctx.fillStyle = '#8F9BC9';
-      ctx.fillRect(cx - 56, cy + 42, 112, 4);
+      ctx.fillRect(bx - 56, by0 + 42, 112, 4);
 
       // Bottom bun
-      ctx.fillStyle = '#090A14';
-      ctx.fillRect(cx - 54, cy + 16, 108, 22);
+      ctx.fillStyle = '#121024';
+      ctx.fillRect(bx - 54, by0 + 16, 108, 22);
       ctx.fillStyle = '#D48A3B';
-      ctx.fillRect(cx - 50, cy + 18, 100, 18);
+      ctx.fillRect(bx - 50, by0 + 18, 100, 18);
       ctx.fillStyle = '#F2B25E';
-      ctx.fillRect(cx - 46, cy + 20, 92, 6);
+      ctx.fillRect(bx - 46, by0 + 20, 92, 6);
 
       // Crispy lettuce layer
       ctx.fillStyle = '#00C978';
-      ctx.fillRect(cx - 56, cy + 8, 112, 10);
+      ctx.fillRect(bx - 56, by0 + 8, 112, 10);
       ctx.fillStyle = '#00FF9D';
       for (var lx = -52; lx <= 42; lx += 18) {
-        ctx.fillRect(cx + lx, cy + 6, 12, 6);
+        ctx.fillRect(bx + lx, by0 + 6, 12, 6);
       }
 
       // Seared beef patty
-      ctx.fillStyle = '#090A14';
-      ctx.fillRect(cx - 54, cy - 8, 108, 18);
+      ctx.fillStyle = '#121024';
+      ctx.fillRect(bx - 54, by0 - 8, 108, 18);
       ctx.fillStyle = '#6B2D18';
-      ctx.fillRect(cx - 50, cy - 6, 100, 14);
+      ctx.fillRect(bx - 50, by0 - 6, 100, 14);
       ctx.fillStyle = '#944326';
-      ctx.fillRect(cx - 46, cy - 4, 92, 4);
+      ctx.fillRect(bx - 46, by0 - 4, 92, 4);
 
       // Melting cheddar slice
       ctx.fillStyle = '#FFE600';
-      ctx.fillRect(cx - 52, cy - 12, 104, 8);
-      ctx.fillRect(cx - 24, cy - 4, 16, 8);
-      ctx.fillRect(cx + 16, cy - 4, 14, 10);
+      ctx.fillRect(bx - 52, by0 - 12, 104, 8);
+      ctx.fillRect(bx - 24, by0 - 4, 16, 8);
+      ctx.fillRect(bx + 16, by0 - 4, 14, 10);
 
       // Sauce swirl on top of cheddar
       if (showSauce) {
         var sCol = sauceType === 'ketchup' ? '#FF3366' : '#FFE600';
         var sHi = sauceType === 'ketchup' ? '#FF80A0' : '#FFF7A3';
         ctx.fillStyle = sCol;
-        ctx.fillRect(cx - 40, cy - 18, 80, 8);
-        ctx.fillRect(cx - 28, cy - 22, 56, 6);
+        ctx.fillRect(bx - 40, by0 - 18, 80, 8);
+        ctx.fillRect(bx - 28, by0 - 22, 56, 6);
         ctx.fillStyle = sHi;
-        ctx.fillRect(cx - 22, cy - 20, 18, 3);
-        ctx.fillRect(cx + 8, cy - 17, 14, 3);
+        ctx.fillRect(bx - 22, by0 - 20, 18, 3);
+        ctx.fillRect(bx + 8, by0 - 17, 14, 3);
       }
 
       // Top sesame bun
       if (showTopBun) {
-        var by = Math.round(cy - 44 + (topBunOffsetY || 0));
-        ctx.fillStyle = '#090A14';
-        ctx.fillRect(cx - 54, by + 10, 108, 22);
-        ctx.fillRect(cx - 44, by, 88, 12);
+        var by = Math.round(by0 - 44 + (topBunOffsetY || 0));
+        ctx.fillStyle = '#121024';
+        ctx.fillRect(bx - 54, by + 10, 108, 22);
+        ctx.fillRect(bx - 44, by, 88, 12);
         ctx.fillStyle = '#E0923E';
-        ctx.fillRect(cx - 50, by + 12, 100, 18);
-        ctx.fillRect(cx - 40, by + 4, 80, 10);
+        ctx.fillRect(bx - 50, by + 12, 100, 18);
+        ctx.fillRect(bx - 40, by + 4, 80, 10);
         ctx.fillStyle = '#F7C16E';
-        ctx.fillRect(cx - 34, by + 6, 68, 6);
+        ctx.fillRect(bx - 34, by + 6, 68, 6);
         // Sesame seeds
         ctx.fillStyle = '#FFF5C2';
-        ctx.fillRect(cx - 26, by + 8, 6, 3);
-        ctx.fillRect(cx - 6, by + 6, 6, 3);
-        ctx.fillRect(cx + 14, by + 9, 6, 3);
-        ctx.fillRect(cx - 14, by + 14, 6, 3);
-        ctx.fillRect(cx + 24, by + 15, 6, 3);
+        ctx.fillRect(bx - 26, by + 8, 6, 3);
+        ctx.fillRect(bx - 6, by + 6, 6, 3);
+        ctx.fillRect(bx + 14, by + 9, 6, 3);
+        ctx.fillRect(bx - 14, by + 14, 6, 3);
+        ctx.fillRect(bx + 24, by + 15, 6, 3);
       }
     }
 
@@ -1608,21 +1741,24 @@
         }
       }
 
-      // Draw glowing slash trail from finger drag
+      // Draw crisp Bresenham pixel slash trail from finger drag
       for (var tr = 1; tr < task.slashTrail.length; tr++) {
         var p0 = task.slashTrail[tr - 1];
         var p1 = task.slashTrail[tr];
-        ctx.strokeStyle = 'rgba(0, 240, 255, ' + clamp(p1.life, 0, 1).toFixed(2) + ')';
-        ctx.lineWidth = Math.max(2, p1.life * 6);
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.stroke();
+        pxDrawLine(
+          ctx,
+          Math.round(p0.x),
+          Math.round(p0.y),
+          Math.round(p1.x),
+          Math.round(p1.y),
+          'rgba(0, 240, 255, ' + clamp(p1.life, 0, 1).toFixed(2) + ')',
+          Math.max(2, Math.round(p1.life * 6))
+        );
       }
 
       // Pixel Chef Knife icon following drag or hovering over next cut line
-      var kx = task.activeDrag ? task.knifeX : (firstUncut >= 0 ? task.cutXs[firstUncut] + 8 : 265);
-      var ky = task.activeDrag ? task.knifeY : (214 + Math.round(pulse * 10));
+      var kx = Math.round(task.activeDrag ? task.knifeX : (firstUncut >= 0 ? task.cutXs[firstUncut] + 8 : 265));
+      var ky = Math.round(task.activeDrag ? task.knifeY : (214 + Math.round(pulse * 10)));
       // Handle
       ctx.fillStyle = '#090A14';
       ctx.fillRect(kx + 8, ky - 24, 18, 10);
@@ -1752,60 +1888,52 @@
         ctx.fillRect(248, 346, 26, 16);
       }
 
-      // Target Ring Gauge centered around burger/pour zone (cx: 180, cy: 318, r: 78)
+      // Target Ring Gauge centered around burger/pour zone (cx: 180, cy: 318, r: 82)
       var ringCx = 180;
       var ringCy = 318;
       var ringR = 82;
       var startAng = -Math.PI * 0.5;
 
-      // Background dark ring
-      ctx.save();
-      ctx.lineWidth = 12;
-      ctx.strokeStyle = '#1B1E38';
-      ctx.beginPath();
-      ctx.arc(ringCx, ringCy, ringR, 0, Math.PI * 2);
-      ctx.stroke();
+      // Stepped pixel ring gauge (zero ctx.arc)
+      pxStrokeCircle(ctx, ringCx, ringCy, ringR, '#1B1936', 12);
 
-      // Target Green Sweet-Spot Arc (zoneMin .. zoneMax)
-      ctx.lineWidth = 12;
-      ctx.strokeStyle = inZone ? '#00FF9D' : 'rgba(0, 255, 157, 0.55)';
-      ctx.beginPath();
-      ctx.arc(
+      // Target Green Sweet-Spot Pixel Arc (zoneMin .. zoneMax)
+      pxDrawArc(
+        ctx,
         ringCx,
         ringCy,
         ringR,
         startAng + task.zoneMin * Math.PI * 2,
-        startAng + task.zoneMax * Math.PI * 2
+        startAng + task.zoneMax * Math.PI * 2,
+        inZone ? '#00FF9D' : 'rgba(0, 255, 157, 0.55)',
+        12
       );
-      ctx.stroke();
 
-      // Red Danger Overfill Arc (zoneMax .. 1.0)
-      ctx.strokeStyle = 'rgba(255, 51, 102, 0.65)';
-      ctx.beginPath();
-      ctx.arc(
+      // Red Danger Overfill Pixel Arc (zoneMax .. 1.0)
+      pxDrawArc(
+        ctx,
         ringCx,
         ringCy,
         ringR,
         startAng + task.zoneMax * Math.PI * 2,
-        startAng + Math.PI * 2
+        startAng + Math.PI * 2,
+        'rgba(255, 51, 102, 0.65)',
+        12
       );
-      ctx.stroke();
 
-      // Active Fill Arc
+      // Active Fill Pixel Arc
       if (task.fill > 0.005) {
-        ctx.lineWidth = 8;
-        ctx.strokeStyle = task.overflowed ? '#FF3366' : (inZone ? '#00FF9D' : sCol);
-        ctx.beginPath();
-        ctx.arc(
+        pxDrawArc(
+          ctx,
           ringCx,
           ringCy,
           ringR,
           startAng,
-          startAng + clamp(task.fill, 0, 1) * Math.PI * 2
+          startAng + clamp(task.fill, 0, 1) * Math.PI * 2,
+          task.overflowed ? '#FF3366' : (inZone ? '#00FF9D' : sCol),
+          8
         );
-        ctx.stroke();
       }
-      ctx.restore();
 
       // Upside-down Pixel Squeeze Bottle above burger
       var squash = task.squeezing ? 4 : 0;
@@ -1859,12 +1987,11 @@
         var bx = 104 + b * 76;
         var by = 180;
         var bulbCol = lightOn ? '#00FF9D' : (locked ? '#FF3366' : (Math.floor(animTime * 4) % 3 === b ? '#FF9933' : '#3B2838'));
-        // Glow halo when green!
+        // Bayer-dithered green glow halo when ready!
         if (lightOn) {
-          ctx.fillStyle = 'rgba(0, 255, 157, 0.25)';
-          ctx.fillRect(bx - 22, by - 22, 44, 44);
+          pxDitherRadial(ctx, bx, by, 26, 'rgba(0, 255, 157, 0.34)', 0.6);
         }
-        ctx.fillStyle = '#090A14';
+        ctx.fillStyle = '#121024';
         ctx.fillRect(bx - 16, by - 16, 32, 32);
         ctx.fillStyle = bulbCol;
         ctx.fillRect(bx - 12, by - 12, 24, 24);
@@ -1876,7 +2003,7 @@
         ? 'SİPARİŞ HAZIR! ZİLE BAS!'
         : (locked ? ('ERKEN BASTIN! KİLİT ' + task.lockTimer.toFixed(1) + 's') : 'BEKLE... YEŞİL IŞIĞI KOLLA!');
       var sigCol = lightOn ? '#00FF9D' : (locked ? '#FF3366' : '#FFE600');
-      drawText(ctx, sigText, 180, 212, 9, sigCol, 'center', '#090A14');
+      drawText(ctx, sigText, 180, 212, 9, sigCol, 'center', '#121024');
 
       // Completed Burger on left side of pass counter (slides forward when rung!)
       var burgerX = 96 - Math.round(task.traySlide * 18);
@@ -1887,16 +2014,17 @@
       drawPixelBurger(ctx, 0, 0, true, 'ketchup', true, 0);
       ctx.restore();
 
-      // Expanding ring shockwaves on valid ring
+      // Expanding stepped pixel-circle ring shockwaves on valid ring (zero ctx.arc)
       for (var w = 0; w < task.ringWaves.length; w++) {
         var wv = task.ringWaves[w];
-        ctx.save();
-        ctx.strokeStyle = 'rgba(0, 255, 157, ' + clamp(wv.alpha, 0, 1).toFixed(2) + ')';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(216, 336, wv.r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        pxStrokeCircle(
+          ctx,
+          216,
+          336,
+          Math.max(4, Math.round(wv.r)),
+          'rgba(0, 255, 157, ' + clamp(wv.alpha, 0, 1).toFixed(2) + ')',
+          4
+        );
       }
 
       // Classic Chrome/Gold Pixel Service Bell (right-center, huge touch target)
@@ -1905,10 +2033,11 @@
       var pressOffset = Math.round(task.bellPress * 8);
       var bellGlow = lightOn && !locked && !task.rung;
 
+      pxContactShadow(ctx, bellCx, bellBaseY + 12, 66, 10);
+
       if (bellGlow) {
         var pulseW = Math.round(Math.sin(animTime * 14) * 5);
-        ctx.fillStyle = 'rgba(255, 230, 0, 0.22)';
-        ctx.fillRect(bellCx - 66 - pulseW, bellBaseY - 76 - pulseW, 132 + pulseW * 2, 94 + pulseW * 2);
+        pxDitherRadial(ctx, bellCx, bellBaseY - 28, 66 + pulseW, 'rgba(255, 230, 0, 0.28)', 0.55);
       }
 
       // Top plunger button
@@ -2138,6 +2267,7 @@
 
     function render(ctx) {
       if (destroyed) return;
+      enforcePixelCrisp(ctx);
       renderBackdrop(ctx);
       renderTopBanner(ctx);
       renderPlayfield(ctx);

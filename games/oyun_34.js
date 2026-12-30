@@ -94,10 +94,122 @@
     return window.LemonBox || {};
   }
 
+  function getPA() {
+    return window.PixelArt || null;
+  }
+
+  function pxScale() {
+    var PA = getPA();
+    return (PA && PA.PIXEL_SCALE) || 2;
+  }
+
+  function pxFillCircle(ctx, cx, cy, r, fillCol, outlineCol, rimHighlightCol) {
+    var PA = getPA();
+    if (PA && typeof PA.fillPixelCircle === 'function') {
+      PA.fillPixelCircle(ctx, Math.round(cx), Math.round(cy), r, fillCol, outlineCol, rimHighlightCol);
+      return;
+    }
+    var s = pxScale();
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(1, Math.round(r / s));
+    var r2 = gr * gr + Math.floor(gr * 0.45);
+    ctx.fillStyle = fillCol || '#1EE3F2';
+    for (var dy = -gr; dy <= gr; dy++) {
+      var maxDx = Math.floor(Math.sqrt(Math.max(0, r2 - dy * dy)));
+      ctx.fillRect((gx - maxDx) * s, (gy + dy) * s, (maxDx * 2 + 1) * s, s);
+    }
+    if (outlineCol) {
+      pxStrokeCircle(ctx, cx, cy, r, outlineCol, s);
+    }
+  }
+
+  function pxStrokeCircle(ctx, cx, cy, r, col, thicknessPx) {
+    var PA = getPA();
+    if (PA && typeof PA.strokePixelCircle === 'function') {
+      PA.strokePixelCircle(ctx, Math.round(cx), Math.round(cy), r, col, thicknessPx);
+      return;
+    }
+    var s = pxScale();
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(1, Math.round(r / s));
+    var thick = Math.max(1, Math.round((thicknessPx || s) / s));
+    var oR = gr + (thick - 1) * 0.5;
+    var iR = Math.max(0, gr - (thick + 1) * 0.5);
+    var o2 = (oR + 0.35) * (oR + 0.35);
+    var i2 = Math.max(0, iR - 0.15) * Math.max(0, iR - 0.15);
+    var b = Math.ceil(oR);
+    ctx.fillStyle = col || '#1EE3F2';
+    for (var dy = -b; dy <= b; dy++) {
+      for (var dx = -b; dx <= b; dx++) {
+        var d2 = dx * dx + dy * dy;
+        if (d2 <= o2 && d2 >= i2) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxContactShadow(ctx, cx, cy, rx, ry) {
+    var PA = getPA();
+    if (PA && typeof PA.drawContactShadow === 'function') {
+      PA.drawContactShadow(ctx, Math.round(cx), Math.round(cy), rx, ry);
+      return;
+    }
+    var s = pxScale();
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(1, Math.round(rx / s));
+    var gry = Math.max(1, Math.round(ry / s));
+    ctx.fillStyle = '#16112E';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
+    }
+  }
+
+  function pxDitherRadial(ctx, cx, cy, r, col, density) {
+    var PA = getPA();
+    if (PA && typeof PA.fillDitherRadial === 'function') {
+      PA.fillDitherRadial(ctx, Math.round(cx), Math.round(cy), r, col, density);
+      return;
+    }
+    var s = pxScale();
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(2, Math.round(r / s));
+    ctx.fillStyle = col || '#FF3366';
+    for (var dy = -gr; dy <= gr; dy++) {
+      for (var dx = -gr; dx <= gr; dx++) {
+        if (dx * dx + dy * dy <= gr * gr && ((gx + dx + gy + dy) & 1) === 0) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxTileTexture(ctx, x, y, w, h, tileName) {
+    var PA = getPA();
+    if (PA && typeof PA.fillTileTexture === 'function') {
+      PA.fillTileTexture(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), tileName);
+      return;
+    }
+    ctx.fillStyle = '#121024';
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
   function drawBox(ctx, x, y, w, h, fill, border, shadow) {
+    var PA = getPA();
+    if (PA && typeof PA.drawNotchedBox === 'function') {
+      PA.drawNotchedBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, shadow);
+      return;
+    }
     var LB = getLB();
     if (typeof LB.drawPixelBox === 'function') {
-      LB.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
+      LB.drawPixelBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, shadow);
       return;
     }
     var rx = Math.round(x);
@@ -110,7 +222,7 @@
     }
     ctx.fillStyle = border || '#3E4782';
     ctx.fillRect(rx, ry, rw, rh);
-    ctx.fillStyle = fill || '#1B1E38';
+    ctx.fillStyle = fill || '#1B1936';
     ctx.fillRect(rx + 3, ry + 3, rw - 6, rh - 6);
   }
 
@@ -1173,36 +1285,28 @@
       ctx.rect(ARENA_X, ARENA_Y, ARENA_W, ARENA_H);
       ctx.clip();
 
-      // Base dark steel floor
-      ctx.fillStyle = '#0E1124';
-      ctx.fillRect(ARENA_X, ARENA_Y, ARENA_W, ARENA_H);
+      // Base dark steel floor with crisp pixel grid texture
+      pxTileTexture(ctx, ARENA_X, ARENA_Y, ARENA_W, ARENA_H, 'grid');
 
       // 32x32 cyber grid tiles
       var tile = 32;
       for (var gy = 0; gy < ARENA_H; gy += tile) {
         for (var gx = 0; gx < ARENA_W; gx += tile) {
           var odd = ((gx / tile) + (gy / tile)) % 2 === 0;
-          ctx.fillStyle = odd ? '#12162E' : '#0F1328';
-          ctx.fillRect(ARENA_X + gx + 1, ARENA_Y + gy + 1, tile - 2, tile - 2);
+          ctx.fillStyle = odd ? 'rgba(27, 25, 54, 0.58)' : 'rgba(18, 16, 36, 0.58)';
+          ctx.fillRect(Math.round(ARENA_X + gx + 1), Math.round(ARENA_Y + gy + 1), tile - 2, tile - 2);
           // Subtle corner rivets
-          ctx.fillStyle = '#1D2347';
-          ctx.fillRect(ARENA_X + gx + 3, ARENA_Y + gy + 3, 2, 2);
+          ctx.fillStyle = '#27264D';
+          ctx.fillRect(Math.round(ARENA_X + gx + 3), Math.round(ARENA_Y + gy + 3), 2, 2);
         }
       }
 
-      // Arena Center Meka-Arena Emblem
-      var midX = ARENA_X + ARENA_W * 0.5;
-      var midY = ARENA_Y + ARENA_H * 0.5;
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.14)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(midX, midY, 54, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255, 51, 102, 0.12)';
-      ctx.beginPath();
-      ctx.arc(midX, midY, 34, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255, 230, 0, 0.08)';
+      // Arena Center Meka-Arena Emblem (pixel-staircase rings)
+      var midX = Math.round(ARENA_X + ARENA_W * 0.5);
+      var midY = Math.round(ARENA_Y + ARENA_H * 0.5);
+      pxStrokeCircle(ctx, midX, midY, 54, 'rgba(0, 240, 255, 0.16)', 2);
+      pxStrokeCircle(ctx, midX, midY, 34, 'rgba(255, 51, 102, 0.14)', 2);
+      ctx.fillStyle = 'rgba(255, 230, 0, 0.10)';
       ctx.fillRect(midX - 64, midY - 1, 128, 2);
       ctx.fillRect(midX - 1, midY - 64, 2, 128);
 
@@ -1215,31 +1319,26 @@
       ];
       for (var c = 0; c < corners.length; c++) {
         ctx.fillStyle = '#1E2342';
-        ctx.fillRect(corners[c].x, corners[c].y, 18, 18);
+        ctx.fillRect(Math.round(corners[c].x), Math.round(corners[c].y), 18, 18);
         ctx.fillStyle = '#FFE600';
-        ctx.fillRect(corners[c].x + 2, corners[c].y + 2, 6, 4);
-        ctx.fillRect(corners[c].x + 10, corners[c].y + 12, 6, 4);
+        ctx.fillRect(Math.round(corners[c].x + 2), Math.round(corners[c].y + 2), 6, 4);
+        ctx.fillRect(Math.round(corners[c].x + 10), Math.round(corners[c].y + 12), 6, 4);
       }
 
-      // Ground Crush Craters
+      // Ground Crush Craters (stepped pixel rings & cracks)
       for (var i = 0; i < craters.length; i++) {
         var cr = craters[i];
-        var alpha = clamp(cr.life / cr.maxLife, 0, 1) * 0.5;
+        var alpha = clamp(cr.life / cr.maxLife, 0, 1) * 0.55;
+        var crX = Math.round(ARENA_X + cr.x);
+        var crY = Math.round(ARENA_Y + cr.y);
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.fillStyle = '#070812';
-        ctx.beginPath();
-        ctx.arc(ARENA_X + cr.x, ARENA_Y + cr.y, cr.r * 0.72, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#FF3366';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(ARENA_X + cr.x, ARENA_Y + cr.y, cr.r * 0.78, 0, Math.PI * 2);
-        ctx.stroke();
+        pxFillCircle(ctx, crX, crY, cr.r * 0.72, '#121024');
+        pxStrokeCircle(ctx, crX, crY, cr.r * 0.78, '#FF3366', 2);
         // Pixel crack lines
         ctx.fillStyle = '#FFE600';
-        ctx.fillRect(ARENA_X + cr.x - 12, ARENA_Y + cr.y - 2, 24, 3);
-        ctx.fillRect(ARENA_X + cr.x - 2, ARENA_Y + cr.y - 12, 3, 24);
+        ctx.fillRect(crX - 12, crY - 2, 24, 2);
+        ctx.fillRect(crX - 2, crY - 12, 2, 24);
         ctx.restore();
       }
 
@@ -1249,11 +1348,7 @@
         var rt = 1 - clamp(rp.life / rp.maxLife, 0, 1);
         ctx.save();
         ctx.globalAlpha = 1 - rt;
-        ctx.strokeStyle = rp.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(ARENA_X + rp.x, ARENA_Y + rp.y, 6 + rt * 18, 0, Math.PI * 2);
-        ctx.stroke();
+        pxStrokeCircle(ctx, Math.round(ARENA_X + rp.x), Math.round(ARENA_Y + rp.y), 6 + rt * 18, rp.color, 2);
         ctx.restore();
       }
     }
@@ -1261,54 +1356,45 @@
     function renderSlamWarningRing(ctx) {
       if (!boss.slam) return;
       var sl = boss.slam;
-      var sx = ARENA_X + sl.tx;
-      var sy = ARENA_Y + sl.ty;
+      var sx = Math.round(ARENA_X + sl.tx);
+      var sy = Math.round(ARENA_Y + sl.ty);
       var progress = clamp(1 - sl.timer / sl.duration, 0, 1);
       var flashFast = sl.timer < 0.16 && Math.floor(animTime * 28) % 2 === 0;
 
-      // Danger red translucent fill
+      // Danger red dithered warning zone + expanding inner charge disc showing exact 0.65s countdown
       ctx.save();
-      ctx.fillStyle = flashFast ? 'rgba(255, 255, 255, 0.36)' : 'rgba(255, 51, 102, 0.20)';
-      ctx.beginPath();
-      ctx.arc(sx, sy, BOSS_SLAM_RADIUS, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Expanding inner charge disc showing exact 0.65s countdown
-      ctx.fillStyle = flashFast ? 'rgba(255, 230, 0, 0.55)' : 'rgba(255, 51, 102, 0.38)';
-      ctx.beginPath();
-      ctx.arc(sx, sy, Math.max(4, BOSS_SLAM_RADIUS * progress), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = flashFast ? 0.52 : 0.34;
+      pxDitherRadial(ctx, sx, sy, BOSS_SLAM_RADIUS, flashFast ? '#FFFBE6' : '#FF3366', flashFast ? 0.62 : 0.45);
+      ctx.globalAlpha = flashFast ? 0.55 : 0.38;
+      pxFillCircle(ctx, sx, sy, Math.max(4, BOSS_SLAM_RADIUS * progress), flashFast ? '#FFE600' : '#FF3366');
+      ctx.globalAlpha = 1;
 
       // Crisp outer warning ring
-      ctx.strokeStyle = flashFast ? '#FFFFFF' : '#FF3366';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(sx, sy, BOSS_SLAM_RADIUS, 0, Math.PI * 2);
-      ctx.stroke();
+      pxStrokeCircle(ctx, sx, sy, BOSS_SLAM_RADIUS, flashFast ? '#FFFBE6' : '#FF3366', 4);
 
       // Pixel reticle crosshairs
       ctx.fillStyle = flashFast ? '#FFE600' : '#FF3366';
-      ctx.fillRect(Math.round(sx - 10), Math.round(sy - 1), 20, 2);
-      ctx.fillRect(Math.round(sx - 1), Math.round(sy - 10), 2, 20);
+      ctx.fillRect(sx - 10, sy - 1, 20, 2);
+      ctx.fillRect(sx - 1, sy - 10, 2, 20);
       // Corner lock brackets
       var br = BOSS_SLAM_RADIUS - 6;
       ctx.fillStyle = '#FFE600';
-      ctx.fillRect(Math.round(sx - br), Math.round(sy - 2), 6, 4);
-      ctx.fillRect(Math.round(sx + br - 6), Math.round(sy - 2), 6, 4);
-      ctx.fillRect(Math.round(sx - 2), Math.round(sy - br), 4, 6);
-      ctx.fillRect(Math.round(sx - 2), Math.round(sy + br - 6), 4, 6);
+      ctx.fillRect(sx - br, sy - 2, 6, 4);
+      ctx.fillRect(sx + br - 6, sy - 2, 6, 4);
+      ctx.fillRect(sx - 2, sy - br, 4, 6);
+      ctx.fillRect(sx - 2, sy + br - 6, 4, 6);
       ctx.restore();
 
       // Danger exclamation badge
-      drawText(ctx, 'EZME!', sx, sy - BOSS_SLAM_RADIUS + 12, 9, flashFast ? '#FFE600' : '#FFFFFF', 'center', '#0B0C18');
+      drawText(ctx, 'EZME!', sx, sy - BOSS_SLAM_RADIUS + 12, 9, flashFast ? '#FFE600' : '#FFFBE6', 'center', '#121024');
     }
 
     function renderBoss(ctx) {
-      var bx = ARENA_X + boss.x;
-      var by = ARENA_Y + boss.y;
+      var bx = Math.round(ARENA_X + boss.x);
+      var by = Math.round(ARENA_Y + boss.y);
       var bat = getBatteryPos();
-      var batX = ARENA_X + bat.x;
-      var batY = ARENA_Y + bat.y;
+      var batX = Math.round(ARENA_X + bat.x);
+      var batY = Math.round(ARENA_Y + bat.y);
 
       // Calculate leap height during slam windup for awesome 3D stomp feel
       var jumpOffset = 0;
@@ -1316,33 +1402,33 @@
         var prog = clamp(1 - boss.slam.timer / boss.slam.duration, 0, 1);
         if (prog > 0.35) {
           var arc = Math.sin(((prog - 0.35) / 0.65) * Math.PI);
-          jumpOffset = arc * 22;
+          jumpOffset = Math.round(arc * 22);
         }
       }
 
-      // Ground shadow
-      ctx.save();
-      ctx.fillStyle = 'rgba(5, 6, 14, 0.62)';
-      ctx.beginPath();
-      ctx.ellipse(bx, by + 12, BOSS_RADIUS + 4 - jumpOffset * 0.25, 16 - jumpOffset * 0.18, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // Stepped deep purple-navy contact shadow
+      pxContactShadow(
+        ctx,
+        bx,
+        by + 12,
+        Math.max(8, Math.round(BOSS_RADIUS + 4 - jumpOffset * 0.25)),
+        Math.max(4, Math.round(16 - jumpOffset * 0.18))
+      );
 
-      // Pulsing Back Battery Target Halo (drawn on floor around weak point)
+      // Pulsing Back Battery Target Halo (pixel-staircase ring + dither glow around weak point)
       var batPulse = 0.5 + 0.5 * Math.sin(animTime * 11);
       var localIsHunter = localId !== bossId;
+      var haloCol = boss.overloadTimer > 0 ? '#FFE600' : '#00FF9D';
       ctx.save();
-      ctx.strokeStyle = boss.overloadTimer > 0 ? '#FFE600' : '#00FF9D';
-      ctx.lineWidth = localIsHunter ? 2.5 : 1.5;
+      ctx.globalAlpha = 0.26 + batPulse * 0.20;
+      pxDitherRadial(ctx, batX, Math.round(batY - jumpOffset * 0.6), BATTERY_RADIUS + 6, haloCol, 0.45);
       ctx.globalAlpha = 0.55 + batPulse * 0.45;
-      ctx.beginPath();
-      ctx.arc(batX, batY - jumpOffset * 0.6, BATTERY_RADIUS + 3 + batPulse * 3, 0, Math.PI * 2);
-      ctx.stroke();
+      pxStrokeCircle(ctx, batX, Math.round(batY - jumpOffset * 0.6), BATTERY_RADIUS + 3 + batPulse * 3, haloCol, localIsHunter ? 2 : 2);
       ctx.restore();
 
       // Boss rotated mech body
       ctx.save();
-      ctx.translate(bx, by - jumpOffset);
+      ctx.translate(bx, Math.round(by - jumpOffset));
       ctx.rotate(boss.angle);
 
       // Stomp squash/stretch
@@ -1350,11 +1436,11 @@
       var syScale = 1 - boss.stompSquash * 0.14;
       ctx.scale(sxScale, syScale);
 
-      var legSwing = Math.sin(boss.stepPhase) * 4;
+      var legSwing = Math.round(Math.sin(boss.stepPhase) * 4);
       var hitWhite = boss.hitFlash > 0 && Math.floor(animTime * 30) % 2 === 0;
 
       // 4 Articulated Hydraulic Mech Legs
-      ctx.fillStyle = '#0B0C18';
+      ctx.fillStyle = '#121024';
       ctx.fillRect(-18 + legSwing, -31, 14, 10);
       ctx.fillRect(6 - legSwing, -31, 14, 10);
       ctx.fillRect(-18 - legSwing, 21, 14, 10);
@@ -1367,19 +1453,19 @@
       ctx.fillRect(8 + legSwing, 23, 10, 6);
 
       // Heavy Steel Outer Chassis Outline
-      ctx.fillStyle = '#0B0C18';
+      ctx.fillStyle = '#121024';
       ctx.fillRect(-26, -24, 52, 48);
       ctx.fillRect(-22, -27, 44, 54);
       ctx.fillRect(-29, -18, 58, 36);
 
       // Giant Neon Lemon Armor Plating
-      ctx.fillStyle = hitWhite ? '#FFFFFF' : '#FFE600';
+      ctx.fillStyle = hitWhite ? '#FFFBE6' : '#FFE600';
       ctx.fillRect(-23, -21, 46, 42);
       ctx.fillRect(-19, -24, 38, 48);
       ctx.fillRect(-26, -15, 52, 30);
 
       // Armor Highlight & Metallic Bevel Shadows
-      ctx.fillStyle = hitWhite ? '#FFFFFF' : '#FFF7A8';
+      ctx.fillStyle = hitWhite ? '#FFFBE6' : '#FFF7A8';
       ctx.fillRect(-16, -20, 28, 6);
       ctx.fillRect(-12, -14, 22, 4);
 
@@ -1388,15 +1474,15 @@
       ctx.fillRect(-23, 6, 8, 12);
 
       // Front Heavy Ram Bumper (Armored front facing +X)
-      ctx.fillStyle = '#1B1E38';
+      ctx.fillStyle = '#1B1936';
       ctx.fillRect(14, -18, 13, 36);
       ctx.fillStyle = '#FF3366';
       ctx.fillRect(18, -15, 6, 8);
       ctx.fillRect(18, 7, 6, 8);
       // Center Angry Visor Eyes (facing +X)
-      ctx.fillStyle = '#0B0C18';
+      ctx.fillStyle = '#121024';
       ctx.fillRect(8, -13, 10, 26);
-      ctx.fillStyle = boss.slam ? '#FFFFFF' : '#FF3366';
+      ctx.fillStyle = boss.slam ? '#FFFBE6' : '#FF3366';
       ctx.fillRect(11, -10, 5, 7);
       ctx.fillRect(11, 3, 5, 7);
       ctx.fillStyle = '#FFE600';
@@ -1414,18 +1500,18 @@
 
       // SIRTI BATARYASI (Glowing Weak Point mounted at -X rear)
       var batCoreCol = (boss.recoveryTimer > 0 || boss.overloadTimer > 0)
-        ? (batPulse > 0.5 ? '#FFE600' : '#FFFFFF')
+        ? (batPulse > 0.5 ? '#FFE600' : '#FFFBE6')
         : (batPulse > 0.5 ? '#00FF9D' : '#00F0FF');
 
       // Battery Housing Bracket
-      ctx.fillStyle = '#0B0C18';
+      ctx.fillStyle = '#121024';
       ctx.fillRect(-35, -13, 14, 26);
       ctx.fillStyle = '#26325C';
       ctx.fillRect(-33, -11, 10, 22);
       // Glowing Neon Core Cells
       ctx.fillStyle = batCoreCol;
       ctx.fillRect(-32, -9, 8, 18);
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = '#FFFBE6';
       ctx.fillRect(-30, -5, 4, 10);
       // Top & Bottom Battery Terminals
       ctx.fillStyle = '#FFE600';
@@ -1436,10 +1522,10 @@
 
       // Clear world-space callout on Back Battery when local player is Hunter
       if (localIsHunter) {
-        drawText(ctx, '\u26a1', batX, batY - jumpOffset - 16, 11, '#00FF9D', 'center', '#0B0C18');
+        drawText(ctx, '\u26a1', batX, batY - jumpOffset - 16, 11, '#00FF9D', 'center', '#121024');
       } else {
         // When local player is Boss, show subtle gold crown/SEN indicator above Boss
-        drawText(ctx, 'SEN (BOSS)', bx, by - jumpOffset - 36, 9, '#FFE600', 'center', '#0B0C18');
+        drawText(ctx, 'SEN (BOSS)', bx, by - jumpOffset - 36, 9, '#FFE600', 'center', '#121024');
       }
     }
 
@@ -1450,8 +1536,8 @@
         var pl = getPlayerById(h.id);
         if (!h || !pl) continue;
 
-        var hx = ARENA_X + h.x;
-        var hy = ARENA_Y + h.y;
+        var hx = Math.round(ARENA_X + h.x);
+        var hy = Math.round(ARENA_Y + h.y);
         var col = pl.color || '#00F0FF';
         var isLocal = h.id === localId;
 
@@ -1474,44 +1560,29 @@
           ctx.save();
         }
 
-        // Ground shadow
-        ctx.fillStyle = 'rgba(5, 6, 14, 0.55)';
-        ctx.beginPath();
-        ctx.ellipse(hx, hy + 10, 12, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
+        // Stepped deep purple-navy contact shadow
+        pxContactShadow(ctx, hx, hy + 10, 12, 6);
 
         // Directional thruster nose indicator
-        var noseX = hx + Math.cos(h.angle) * 15;
-        var noseY = hy + Math.sin(h.angle) * 15;
-        ctx.fillStyle = h.dashTimer > 0 ? '#FFFFFF' : col;
-        ctx.fillRect(Math.round(noseX - 3), Math.round(noseY - 3), 6, 6);
+        var noseX = Math.round(hx + Math.cos(h.angle) * 15);
+        var noseY = Math.round(hy + Math.sin(h.angle) * 15);
+        ctx.fillStyle = h.dashTimer > 0 ? '#FFFBE6' : col;
+        ctx.fillRect(noseX - 3, noseY - 3, 6, 6);
 
         // Neon base ring (extra bright gold outer ring for Local player)
         if (isLocal) {
-          ctx.strokeStyle = '#FFE600';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(hx, hy, HUNTER_RADIUS + 4, 0, Math.PI * 2);
-          ctx.stroke();
+          pxStrokeCircle(ctx, hx, hy, HUNTER_RADIUS + 4, '#FFE600', 2);
         }
 
-        ctx.fillStyle = '#0B0C18';
-        ctx.beginPath();
-        ctx.arc(hx, hy, HUNTER_RADIUS + 1, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = h.hitFlash > 0 ? '#FF3366' : col;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(hx, hy, HUNTER_RADIUS, 0, Math.PI * 2);
-        ctx.stroke();
+        pxFillCircle(ctx, hx, hy, HUNTER_RADIUS + 1, '#121024');
+        pxStrokeCircle(ctx, hx, hy, HUNTER_RADIUS, h.hitFlash > 0 ? '#FF3366' : col, 2);
 
         // Render Player Avatar cleanly using p.avatarId
         if (typeof api.drawAvatar === 'function') {
-          api.drawAvatar(ctx, pl.avatarId, Math.round(hx - 10), Math.round(hy - 10), 20);
+          api.drawAvatar(ctx, pl.avatarId, hx - 10, hy - 10, 20);
         } else {
           ctx.fillStyle = col;
-          ctx.fillRect(Math.round(hx - 7), Math.round(hy - 7), 14, 14);
+          ctx.fillRect(hx - 7, hy - 7, 14, 14);
         }
 
         // Stunned dizzy stars
@@ -1519,16 +1590,16 @@
           var stAng = animTime * 11;
           for (var s = 0; s < 3; s++) {
             var sa = stAng + (s * Math.PI * 2) / 3;
-            var sx = hx + Math.cos(sa) * 13;
-            var sy = hy - 14 + Math.sin(sa) * 4;
+            var sx = Math.round(hx + Math.cos(sa) * 13);
+            var sy = Math.round(hy - 14 + Math.sin(sa) * 4);
             ctx.fillStyle = '#FFE600';
-            ctx.fillRect(Math.round(sx - 2), Math.round(sy - 2), 4, 4);
+            ctx.fillRect(sx - 2, sy - 2, 4, 4);
           }
         }
 
         // Local Hunter "SEN" mini indicator
         if (isLocal) {
-          drawText(ctx, 'SEN', hx, hy - 20, 8, '#FFE600', 'center', '#0B0C18');
+          drawText(ctx, 'SEN', hx, hy - 20, 8, '#FFE600', 'center', '#121024');
         }
 
         ctx.restore();
@@ -1542,11 +1613,7 @@
         var alpha = clamp(sw.life / sw.maxLife, 0, 1);
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.strokeStyle = sw.color;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(ARENA_X + sw.x, ARENA_Y + sw.y, sw.r, 0, Math.PI * 2);
-        ctx.stroke();
+        pxStrokeCircle(ctx, Math.round(ARENA_X + sw.x), Math.round(ARENA_Y + sw.y), sw.r, sw.color, 4);
         ctx.restore();
       }
 
@@ -1556,7 +1623,7 @@
         ctx.save();
         ctx.globalAlpha = sa;
         ctx.fillStyle = sp.color;
-        ctx.fillRect(Math.round(ARENA_X + sp.x - sp.size * 0.5), Math.round(ARENA_Y + sp.y - sp.size * 0.5), sp.size, sp.size);
+        ctx.fillRect(Math.round(ARENA_X + sp.x - sp.size * 0.5), Math.round(ARENA_Y + sp.y - sp.size * 0.5), Math.round(sp.size), Math.round(sp.size));
         ctx.restore();
       }
     }
@@ -1809,8 +1876,14 @@
       render: function (ctx) {
         if (!ctx) return;
 
-        // Background clean clear
-        ctx.fillStyle = '#0B0C18';
+        ctx.imageSmoothingEnabled = false;
+        var PA = getPA();
+        if (PA && typeof PA.enforceCrisp === 'function') {
+          PA.enforceCrisp(ctx);
+        }
+
+        // Background clean clear (hue-shifted deep indigo)
+        ctx.fillStyle = '#121024';
         ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
         // 1. Top Role & Phase Banner (y: 10..68)

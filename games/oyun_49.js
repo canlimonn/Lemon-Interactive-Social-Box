@@ -115,10 +115,72 @@
     return (typeof window !== 'undefined' && window.LemonBox) ? window.LemonBox : {};
   }
 
+  function getPA() {
+    return (typeof window !== 'undefined' && window.PixelArt) ? window.PixelArt : null;
+  }
+
+  function setCrisp(ctx) {
+    var PA = getPA();
+    if (PA && typeof PA.enforceCrisp === 'function') {
+      PA.enforceCrisp(ctx);
+      return;
+    }
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  function fillDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    var PA = getPA();
+    if (PA && typeof PA.fillDitherBand === 'function') {
+      PA.fillDitherBand(ctx, x, y, w, h, topCol, botCol);
+      return;
+    }
+    var s = 2;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.fillStyle = botCol;
+    var mid = Math.floor(rh * 0.5);
+    for (var py = ry; py < ry + rh; py += s) {
+      var off = ((py / s) & 1) * s;
+      if (py >= ry + mid) {
+        ctx.fillRect(rx, py, rw, s);
+      } else {
+        for (var px = rx + off; px < rx + rw; px += s * 2) {
+          ctx.fillRect(px, py, s, s);
+        }
+      }
+    }
+  }
+
+  function fillTileTexture(ctx, x, y, w, h, tileName) {
+    var PA = getPA();
+    if (PA && typeof PA.fillTileTexture === 'function') {
+      PA.fillTileTexture(ctx, x, y, w, h, tileName);
+      return;
+    }
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    ctx.fillStyle = '#16152E';
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.fillStyle = '#212247';
+    for (var gx = rx; gx < rx + rw; gx += 16) ctx.fillRect(gx, ry, 2, rh);
+    for (var gy = ry; gy < ry + rh; gy += 16) ctx.fillRect(rx, gy, rw, 2);
+  }
+
   function drawBox(ctx, x, y, w, h, fill, border, shadow) {
+    var PA = getPA();
+    if (PA && typeof PA.drawNotchedBox === 'function') {
+      PA.drawNotchedBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, shadow);
+      return;
+    }
     var LB = getLB();
     if (typeof LB.drawPixelBox === 'function') {
-      LB.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
+      LB.drawPixelBox(ctx, Math.round(x), Math.round(y), Math.round(w), Math.round(h), fill, border, shadow);
       return;
     }
     var rx = Math.round(x);
@@ -128,10 +190,11 @@
     ctx.save();
     if (shadow) {
       ctx.fillStyle = shadow;
-      ctx.fillRect(rx + 2, ry + 3, rw, rh);
+      ctx.fillRect(rx + 2, ry + 4, rw - 2, rh - 2);
     }
     ctx.fillStyle = border || '#3A4B7C';
-    ctx.fillRect(rx, ry, rw, rh);
+    ctx.fillRect(rx + 2, ry, rw - 4, rh);
+    ctx.fillRect(rx, ry + 2, rw, rh - 4);
     ctx.fillStyle = fill || '#12192E';
     ctx.fillRect(rx + 2, ry + 2, Math.max(0, rw - 4), Math.max(0, rh - 4));
     ctx.restore();
@@ -1023,46 +1086,42 @@
     // ==================== RENDERING HELPERS ====================
 
     function drawPixelSkylineBackdrop(ctx) {
-      // Deep cyber night gradient bands inside playfield
+      // Deep cyber night Bayer-dithered sky bands inside playfield
       ctx.save();
       ctx.beginPath();
       ctx.rect(FIELD_X + 2, FIELD_Y + 2, FIELD_W - 4, FIELD_H - 4);
       ctx.clip();
 
-      var bands = [
-        { y: 76, h: 86, col: '#070C18' },
-        { y: 162, h: 96, col: '#0B1224' },
-        { y: 258, h: 96, col: '#0E1730' },
-        { y: 354, h: 152, col: '#121D3A' }
-      ];
-      for (var b = 0; b < bands.length; b++) {
-        ctx.fillStyle = bands[b].col;
-        ctx.fillRect(FIELD_X + 2, bands[b].y, FIELD_W - 4, bands[b].h);
-      }
+      fillTileTexture(ctx, FIELD_X + 2, FIELD_Y + 2, FIELD_W - 4, FIELD_H - 4, 'grid');
+      ctx.globalAlpha = 0.86;
+      fillDitherBand(ctx, FIELD_X + 2, 76, FIELD_W - 4, 140, '#121024', '#161C38');
+      fillDitherBand(ctx, FIELD_X + 2, 216, FIELD_W - 4, 140, '#161C38', '#1B254A');
+      fillDitherBand(ctx, FIELD_X + 2, 356, FIELD_W - 4, 152, '#1B254A', '#1E2C54');
+      ctx.globalAlpha = 1;
 
       // Subtle cyber grid lines
-      ctx.fillStyle = 'rgba(0, 240, 255, 0.05)';
+      ctx.fillStyle = 'rgba(0, 240, 255, 0.06)';
       for (var gx = FIELD_X + 14; gx < FIELD_X + FIELD_W; gx += 24) {
-        ctx.fillRect(gx, FIELD_Y + 2, 1, FIELD_H - 4);
+        ctx.fillRect(Math.round(gx), FIELD_Y + 2, 2, FIELD_H - 4);
       }
       for (var gy = FIELD_Y + 18; gy < FIELD_Y + FIELD_H; gy += 24) {
-        ctx.fillRect(FIELD_X + 2, gy, FIELD_W - 4, 1);
+        ctx.fillRect(FIELD_X + 2, Math.round(gy), FIELD_W - 4, 2);
       }
 
       // Distant city silhouette along lower playfield
       var baseY = FIELD_Y + FIELD_H - 2;
       for (var i = 0; i < skylineBuildings.length; i++) {
         var sb = skylineBuildings[i];
-        var sy = baseY - sb.h;
-        ctx.fillStyle = '#091020';
-        ctx.fillRect(sb.x, sy, sb.w, sb.h);
+        var sy = Math.round(baseY - sb.h);
+        ctx.fillStyle = '#121024';
+        ctx.fillRect(Math.round(sb.x), sy, Math.round(sb.w), Math.round(sb.h));
         // Tiny glowing pixel windows
         ctx.fillStyle = sb.accent;
-        ctx.globalAlpha = 0.22;
+        ctx.globalAlpha = 0.24;
         for (var wy = sy + 6; wy < baseY - 10; wy += 9) {
           for (var wx = sb.x + 3; wx < sb.x + sb.w - 4; wx += 6) {
             if (((sb.litSeed + wx * 7 + wy * 13) % 5) === 0) {
-              ctx.fillRect(wx, wy, 2, 3);
+              ctx.fillRect(Math.round(wx), Math.round(wy), 2, 3);
             }
           }
         }
@@ -1088,30 +1147,29 @@
     function drawDistrictPixelArt(ctx, dist, x, y, w, h, overloaded, powerRatio, isWinner) {
       var rx = Math.round(x);
       var ry = Math.round(y);
+      var rw = Math.round(w);
+      var rh = Math.round(h);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(rx, ry, w, h);
+      ctx.rect(rx, ry, rw, rh);
       ctx.clip();
 
-      // Panel sky
-      ctx.fillStyle = overloaded ? '#1E0810' : dist.darkTint;
-      ctx.fillRect(rx, ry, w, h);
-
-      // Subtle horizon glow
+      // Panel sky with Bayer dither band
       if (!overloaded) {
-        ctx.fillStyle = dist.accent;
-        ctx.globalAlpha = 0.1 + powerRatio * 0.18 + (isWinner ? 0.14 : 0);
-        ctx.fillRect(rx, ry + h - 14, w, 14);
+        fillDitherBand(ctx, rx, ry, rw, rh, '#121024', dist.darkTint);
+        ctx.globalAlpha = 0.14 + powerRatio * 0.2 + (isWinner ? 0.14 : 0);
+        fillDitherBand(ctx, rx, ry + rh - 16, rw, 16, dist.darkTint, dist.accent);
         ctx.globalAlpha = 1;
       } else {
+        fillDitherBand(ctx, rx, ry, rw, rh, '#1E0810', '#2E0C1A');
         // Red blackout hazard flicker
         var flash = Math.sin(state.elapsed * 22) > 0;
         ctx.fillStyle = flash ? 'rgba(255, 42, 85, 0.25)' : 'rgba(255, 42, 85, 0.08)';
-        ctx.fillRect(rx, ry, w, h);
+        ctx.fillRect(rx, ry, rw, rh);
       }
 
-      var bDark = overloaded ? '#160A10' : '#10182E';
-      var bMid = overloaded ? '#261019' : '#1C2A4C';
+      var bDark = overloaded ? '#1B0B14' : '#121830';
+      var bMid = overloaded ? '#2A121E' : '#1C2A4C';
       var winCol = overloaded ? '#4A1826' : dist.accent;
       var winLit = !overloaded && (powerRatio > 0 || isWinner);
 
@@ -1148,7 +1206,7 @@
         ctx.fillRect(rx + 76, ry + 24, 10, 6);
         // Neon water reflection at bottom
         ctx.fillStyle = overloaded ? '#3A111D' : '#0A3548';
-        ctx.fillRect(rx, ry + 36, w, 8);
+        ctx.fillRect(rx, ry + 36, rw, 8);
         ctx.fillStyle = winCol;
         ctx.globalAlpha = overloaded ? 0.25 : 0.7;
         ctx.fillRect(rx + 16, ry + 39, 28, 2);
@@ -1193,24 +1251,24 @@
       // If OVERLOADED: draw jagged crimson-white blackout lightning bolt + blackout banner
       if (overloaded) {
         ctx.fillStyle = '#FF2A55';
-        ctx.fillRect(rx, ry, w, 3);
-        ctx.fillRect(rx, ry + h - 3, w, 3);
+        ctx.fillRect(rx, ry, rw, 3);
+        ctx.fillRect(rx, ry + rh - 3, rw, 3);
         // Pixel lightning bolt across center
         ctx.fillStyle = '#FF2A55';
         ctx.fillRect(rx + 74, ry + 4, 8, 12);
         ctx.fillRect(rx + 66, ry + 14, 14, 8);
         ctx.fillRect(rx + 72, ry + 20, 8, 14);
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = '#FFFBE6';
         ctx.fillRect(rx + 76, ry + 6, 4, 8);
         ctx.fillRect(rx + 70, ry + 16, 8, 4);
         ctx.fillRect(rx + 74, ry + 22, 4, 10);
 
-        drawBox(ctx, rx + 20, ry + 11, w - 40, 22, 'rgba(30, 4, 12, 0.92)', '#FF2A55');
-        drawText(ctx, 'KES\u0130NT\u0130! 0P', rx + w / 2, ry + 22, 10, '#FF4D6D', 'center', '#000000');
+        drawBox(ctx, rx + 20, ry + 11, rw - 40, 22, '#240A16', '#FF2A55');
+        drawText(ctx, 'KES\u0130NT\u0130! 0P', Math.round(rx + rw / 2), ry + 22, 10, '#FF4D6D', 'center', '#121024');
       } else if (isWinner) {
         // Balanced & active badge
-        drawBox(ctx, rx + 24, ry + 11, w - 48, 22, 'rgba(8, 28, 26, 0.9)', '#00FF9D');
-        drawText(ctx, 'DENGEL\u0130 \u2713', rx + w / 2, ry + 22, 10, '#00FF9D', 'center', '#000000');
+        drawBox(ctx, rx + 24, ry + 11, rw - 48, 22, '#0D2624', '#00FF9D');
+        drawText(ctx, 'DENGEL\u0130 \u2713', Math.round(rx + rw / 2), ry + 22, 10, '#00FF9D', 'center', '#121024');
       }
 
       ctx.restore();
@@ -1701,16 +1759,17 @@
 
     function render(ctx) {
       if (!ctx) return;
+      setCrisp(ctx);
 
       // Clean outer backdrop
-      ctx.fillStyle = '#060A14';
+      ctx.fillStyle = '#121024';
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
       // 1. Top Status/Phase Banner (y: 10..68)
       drawTopBanner(ctx);
 
       // 2. Main Interactive Playfield Frame (y: 74..508)
-      drawBox(ctx, FIELD_X, FIELD_Y, FIELD_W, FIELD_H, '#091022', '#2B3F6E', '#03060E');
+      drawBox(ctx, FIELD_X, FIELD_Y, FIELD_W, FIELD_H, '#12142A', '#2B3F6E', '#121024');
       drawPixelSkylineBackdrop(ctx);
 
       // 2a. Power Pool Status Header (y: 80..110)

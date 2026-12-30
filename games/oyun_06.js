@@ -161,10 +161,22 @@
     ]
   };
 
-  // Helpers (uses window.LemonBox helpers with safe fallbacks)
+  // Helpers (uses window.LemonBox / window.PixelArt helpers with crisp pixel fallbacks)
+  var FALLBACK_BAYER4 = [
+    [0, 8, 2, 10],
+    [12, 4, 14, 6],
+    [3, 11, 1, 9],
+    [15, 7, 13, 5]
+  ];
+
   function getBoxHelper() {
     if (window.LemonBox && typeof window.LemonBox.drawPixelBox === 'function') {
       return window.LemonBox.drawPixelBox;
+    }
+    if (window.PixelArt && typeof window.PixelArt.drawNotchedBox === 'function') {
+      return function (ctx, x, y, w, h, fill, border, shadow) {
+        window.PixelArt.drawNotchedBox(ctx, x, y, w, h, fill, border, shadow);
+      };
     }
     return function (ctx, x, y, w, h, fill, border, shadow) {
       var rx = Math.round(x);
@@ -177,9 +189,116 @@
       }
       ctx.fillStyle = border || '#3A4478';
       ctx.fillRect(rx, ry, rw, rh);
-      ctx.fillStyle = fill || '#1B1E38';
+      ctx.fillStyle = fill || '#1B1936';
       ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
     };
+  }
+
+  function pxDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillDitherBand === 'function') {
+      window.PixelArt.fillDitherBand(ctx, x, y, w, h, topCol, botCol);
+      return;
+    }
+    var s = 2;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, rh);
+    var cols = Math.ceil(rw / s);
+    var rows = Math.ceil(rh / s);
+    ctx.fillStyle = botCol;
+    for (var r = 0; r < rows; r++) {
+      var thr = Math.floor((rows <= 1 ? 0.5 : r / (rows - 1)) * 16);
+      if (thr <= 0) continue;
+      if (thr >= 16) {
+        ctx.fillRect(rx, ry + r * s, rw, s);
+        continue;
+      }
+      var bRow = FALLBACK_BAYER4[r & 3];
+      for (var c = 0; c < cols; c++) {
+        if (bRow[c & 3] < thr) {
+          ctx.fillRect(rx + c * s, ry + r * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxDitherRadial(ctx, cx, cy, r, col, density) {
+    if (window.PixelArt && typeof window.PixelArt.fillDitherRadial === 'function') {
+      window.PixelArt.fillDitherRadial(ctx, cx, cy, r, col, density);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(2, Math.round(r / s));
+    var dens = density === undefined ? 0.4 : density;
+    ctx.fillStyle = col;
+    for (var dy = -gr; dy <= gr; dy++) {
+      var bRow = FALLBACK_BAYER4[(gy + dy) & 3];
+      for (var dx = -gr; dx <= gr; dx++) {
+        var dist = Math.sqrt(dx * dx + dy * dy) / gr;
+        if (dist >= 1) continue;
+        if (bRow[(gx + dx) & 3] < Math.floor((1 - dist) * dens * 16)) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxContactShadow(ctx, cx, cy, rx, ry) {
+    if (window.PixelArt && typeof window.PixelArt.drawContactShadow === 'function') {
+      window.PixelArt.drawContactShadow(ctx, cx, cy, rx, ry);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var grx = Math.max(1, Math.round(rx / s));
+    var gry = Math.max(1, Math.round(ry / s));
+    ctx.fillStyle = '#16112E';
+    for (var dy = -gry; dy <= gry; dy++) {
+      var frac = 1 - (dy * dy) / (gry * gry + 0.25);
+      if (frac < 0) continue;
+      var span = Math.floor(grx * Math.sqrt(frac));
+      ctx.fillRect((gx - span) * s, (gy + dy) * s, (span * 2 + 1) * s, s);
+    }
+  }
+
+  function pxStrokeCircle(ctx, cx, cy, r, col, thicknessPx) {
+    if (window.PixelArt && typeof window.PixelArt.strokePixelCircle === 'function') {
+      window.PixelArt.strokePixelCircle(ctx, cx, cy, r, col, thicknessPx);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(cx / s);
+    var gy = Math.round(cy / s);
+    var gr = Math.max(1, Math.round(r / s));
+    var t = Math.max(1, Math.round((thicknessPx || s) / s));
+    var outer2 = (gr + t * 0.5) * (gr + t * 0.5);
+    var innerR = Math.max(0, gr - t * 0.5);
+    var inner2 = innerR * innerR;
+    var bound = Math.ceil(gr + t * 0.5);
+    ctx.fillStyle = col;
+    for (var dy = -bound; dy <= bound; dy++) {
+      for (var dx = -bound; dx <= bound; dx++) {
+        var d2 = dx * dx + dy * dy;
+        if (d2 <= outer2 && d2 >= inner2) {
+          ctx.fillRect((gx + dx) * s, (gy + dy) * s, s, s);
+        }
+      }
+    }
+  }
+
+  function pxTileTexture(ctx, x, y, w, h, tileName, fallbackCol) {
+    if (window.PixelArt && typeof window.PixelArt.fillTileTexture === 'function') {
+      window.PixelArt.fillTileTexture(ctx, x, y, w, h, tileName);
+      return;
+    }
+    ctx.fillStyle = fallbackCol || '#262D54';
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
   function getTextHelper() {
@@ -205,20 +324,21 @@
   function drawSpriteGrid(ctx, sprite, x, y, pixelScale, overridePalette) {
     var rows = sprite.rows;
     var pal = overridePalette || sprite.palette;
+    var bx = Math.round(x);
+    var by = Math.round(y);
     for (var r = 0; r < rows.length; r++) {
       var row = rows[r];
+      var py0 = by + Math.round(r * pixelScale);
+      var ph = Math.max(1, Math.round((r + 1) * pixelScale) - Math.round(r * pixelScale));
       for (var c = 0; c < row.length; c++) {
         var ch = row.charAt(c);
         if (ch === '.' || !ch) continue;
         var col = pal[ch];
         if (!col) continue;
+        var px0 = bx + Math.round(c * pixelScale);
+        var pw = Math.max(1, Math.round((c + 1) * pixelScale) - Math.round(c * pixelScale));
         ctx.fillStyle = col;
-        ctx.fillRect(
-          Math.floor(x + c * pixelScale),
-          Math.floor(y + r * pixelScale),
-          Math.ceil(pixelScale + 0.15),
-          Math.ceil(pixelScale + 0.15)
-        );
+        ctx.fillRect(px0, py0, pw, ph);
       }
     }
   }
@@ -859,27 +979,23 @@
     // ==================== RENDERING ====================
 
     function renderBackground(ctx, isOvercharged) {
-      // Base deep modern night/indigo gradient
-      var grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+      // Base deep modern night/indigo Bayer 4x4 dither bands
+      var halfH = Math.round(LOGICAL_H / 2);
       if (isOvercharged) {
-        grad.addColorStop(0, '#24182D');
-        grad.addColorStop(0.45, '#1B1633');
-        grad.addColorStop(1, '#121324');
+        pxDitherBand(ctx, 0, 0, LOGICAL_W, halfH, '#24182D', '#1B1936');
+        pxDitherBand(ctx, 0, halfH, LOGICAL_W, LOGICAL_H - halfH, '#1B1936', '#121024');
       } else {
-        grad.addColorStop(0, '#121324');
-        grad.addColorStop(0.5, '#161932');
-        grad.addColorStop(1, '#101222');
+        pxDitherBand(ctx, 0, 0, LOGICAL_W, halfH, '#121024', '#1B1936');
+        pxDitherBand(ctx, 0, halfH, LOGICAL_W, LOGICAL_H - halfH, '#1B1936', '#121024');
       }
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
       // Crisp subtle pixel grid
       ctx.fillStyle = isOvercharged ? 'rgba(255, 153, 51, 0.06)' : 'rgba(90, 110, 180, 0.045)';
       for (var gx = 0; gx < LOGICAL_W; gx += 20) {
-        ctx.fillRect(gx, 0, 1, LOGICAL_H);
+        ctx.fillRect(gx, 0, 2, LOGICAL_H);
       }
       for (var gy = 0; gy < LOGICAL_H; gy += 20) {
-        ctx.fillRect(0, gy, LOGICAL_W, 1);
+        ctx.fillRect(0, gy, LOGICAL_W, 2);
       }
 
       // Floating neon dust pixels
@@ -888,7 +1004,7 @@
         var alpha = 0.2 + 0.35 * (0.5 + 0.5 * Math.sin(animTime * 3.5 + st.phase));
         ctx.globalAlpha = isOvercharged ? Math.min(0.85, alpha + 0.25) : alpha;
         ctx.fillStyle = isOvercharged && i % 2 === 0 ? '#FFE600' : st.color;
-        ctx.fillRect(Math.floor(st.x), Math.floor(st.y), st.size, st.size);
+        ctx.fillRect(Math.round(st.x), Math.round(st.y), st.size, st.size);
       }
       ctx.globalAlpha = 1;
 
@@ -1019,17 +1135,16 @@
       for (var bl = 0; bl < bgBolts.length; bl++) {
         var bolt = bgBolts[bl];
         ctx.fillStyle = bl % 2 === 0 ? '#FFE600' : '#FFFFFF';
-        ctx.fillRect(Math.floor(bolt.x), Math.floor(bolt.y), 3, 9);
-        ctx.fillRect(Math.floor(bolt.x + 3), Math.floor(bolt.y + 4), 3, 6);
+        ctx.fillRect(Math.round(bolt.x), Math.round(bolt.y), 3, 9);
+        ctx.fillRect(Math.round(bolt.x + 3), Math.round(bolt.y + 4), 3, 6);
       }
     }
 
     function renderBellColumns(ctx) {
-      drawBox(ctx, MID_X, MID_Y, MID_W, MID_H, '#14172C', '#343D6E', '#090A14');
+      drawBox(ctx, MID_X, MID_Y, MID_W, MID_H, '#14172C', '#343D6E', '#121024');
 
       // Top decorative horizontal gantry beam supporting the 4 bells
-      ctx.fillStyle = '#262D54';
-      ctx.fillRect(MID_X + 6, MID_Y + 12, MID_W - 12, 6);
+      pxTileTexture(ctx, MID_X + 6, MID_Y + 12, MID_W - 12, 6, 'metal', '#262D54');
       ctx.fillStyle = '#4A5694';
       ctx.fillRect(MID_X + 6, MID_Y + 12, MID_W - 12, 2);
 
@@ -1058,10 +1173,11 @@
         drawBox(ctx, colX, colY, COL_W, colH, colFill, colBorder, '#0A0C18');
 
         // Bracket mount holding bell
+        var rcx = Math.round(cx);
         ctx.fillStyle = '#53609E';
-        ctx.fillRect(cx - 4, colY + 4, 8, 9);
-        ctx.fillStyle = '#090A14';
-        ctx.fillRect(cx - 2, colY + 6, 4, 4);
+        ctx.fillRect(rcx - 4, colY + 4, 8, 9);
+        ctx.fillStyle = '#121024';
+        ctx.fillRect(rcx - 2, colY + 6, 4, 4);
 
         // Bell swing animation
         var swingAmp = st ? st.bellSwing : 0;
@@ -1074,7 +1190,7 @@
         }
 
         ctx.save();
-        ctx.translate(cx, bellPivotY);
+        ctx.translate(rcx, Math.round(bellPivotY));
         ctx.rotate(swingAngle);
         drawSpriteGrid(ctx, SPRITE_BELL, -15, 0, 2.5);
         ctx.restore();
@@ -1290,11 +1406,24 @@
         ctx.restore();
       }
 
-      // Draw pixel Anvil centered inside button
+      // Bayer radial dither aura behind anvil on overcharge or strike
+      if (isOver || hammerFlash > 0) {
+        pxDitherRadial(
+          ctx,
+          Math.round(BTN_CX),
+          Math.round(faceY + 98),
+          isOver ? 56 : 44,
+          isOver ? '#FFE600' : '#FF9933',
+          hammerFlash > 0 ? 0.36 : 0.20
+        );
+      }
+
+      // Draw stepped pixel contact shadow + pixel Anvil centered inside button
       var anvilScale = 5;
       var anvilW = 16 * anvilScale; // 80
       var anvilX = Math.round(BTN_CX - anvilW / 2);
       var anvilY = Math.round(faceY + 78);
+      pxContactShadow(ctx, Math.round(BTN_CX), anvilY + 45, 42, 6);
       drawSpriteGrid(ctx, SPRITE_ANVIL, anvilX, anvilY, anvilScale);
 
       // Impact glow strip right on top of anvil on strike
@@ -1308,8 +1437,8 @@
       // Draw animated Turbo Hammer slamming down onto the anvil
       // Handle base pivots on the right; counter-clockwise rotation (-0.95 rad)
       // slams the hammer head dead-center onto the anvil top (x=180, y=faceY+78).
-      var hammerPivotX = BTN_CX + 38;
-      var hammerPivotY = faceY + 76;
+      var hammerPivotX = Math.round(BTN_CX + 38);
+      var hammerPivotY = Math.round(faceY + 76);
       var idleBob = localTotalHits === 0 ? Math.sin(animTime * 8) * 0.1 : 0;
       var slamAngle;
       if (hammerAnim > 0.62) {
@@ -1479,6 +1608,10 @@
 
     function render(ctx) {
       if (destroyed) return;
+      ctx.imageSmoothingEnabled = false;
+      if (window.PixelArt && typeof window.PixelArt.enforceCrisp === 'function') {
+        window.PixelArt.enforceCrisp(ctx);
+      }
       var localSt = ensureState(localId);
       var isOver = Boolean(localSt && localSt.overchargeTimer > 0);
 
@@ -1498,21 +1631,14 @@
         ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
       }
 
-      // Render top shock rings that cross above button edge
+      // Render top shock rings that cross above button edge using stepped pixel circles
       for (var r = 0; r < shockRings.length; r++) {
         var ring = shockRings[r];
         if (ring.y >= BTN_Y - 12) continue;
         var alpha = clamp(ring.life / ring.maxLife, 0, 1);
         ctx.save();
         ctx.globalAlpha = alpha * 0.85;
-        ctx.strokeStyle = ring.color;
-        ctx.lineWidth = ring.thickness;
-        ctx.strokeRect(
-          Math.round(ring.x - ring.r),
-          Math.round(ring.y - ring.r),
-          Math.round(ring.r * 2),
-          Math.round(ring.r * 2)
-        );
+        pxStrokeCircle(ctx, Math.round(ring.x), Math.round(ring.y), Math.round(ring.r), ring.color, ring.thickness);
         ctx.restore();
       }
     }

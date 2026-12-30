@@ -186,6 +186,11 @@
   };
 
   function getBoxHelper() {
+    if (window.PixelArt && typeof window.PixelArt.drawNotchedBox === 'function') {
+      return function (ctx, x, y, w, h, fill, border, shadow) {
+        window.PixelArt.drawNotchedBox(ctx, x, y, w, h, fill, border, shadow, 2);
+      };
+    }
     if (window.LemonBox && typeof window.LemonBox.drawPixelBox === 'function') {
       return window.LemonBox.drawPixelBox;
     }
@@ -200,9 +205,120 @@
       }
       ctx.fillStyle = border || '#FFFFFF';
       ctx.fillRect(rx, ry, rw, rh);
-      ctx.fillStyle = fill || '#1B1E38';
+      ctx.fillStyle = fill || '#1B1936';
       ctx.fillRect(rx + 2, ry + 2, Math.max(0, rw - 4), Math.max(0, rh - 4));
     };
+  }
+
+  function paEnforceCrisp(ctx) {
+    if (!ctx) return;
+    if (window.PixelArt && typeof window.PixelArt.enforceCrisp === 'function') {
+      window.PixelArt.enforceCrisp(ctx);
+      return;
+    }
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  function paFillDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    if (window.PixelArt && typeof window.PixelArt.fillDitherBand === 'function') {
+      window.PixelArt.fillDitherBand(ctx, rx, ry, rw, rh, topCol, botCol);
+      return;
+    }
+    var halfH = Math.round(rh * 0.5);
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, halfH);
+    ctx.fillStyle = botCol;
+    ctx.fillRect(rx, ry + halfH, rw, rh - halfH);
+  }
+
+  function paFillDitherRadial(ctx, cx, cy, r, col, density) {
+    var rx = Math.round(cx);
+    var ry = Math.round(cy);
+    var rr = Math.max(2, Math.round(r));
+    if (window.PixelArt && typeof window.PixelArt.fillDitherRadial === 'function') {
+      window.PixelArt.fillDitherRadial(ctx, rx, ry, rr, col, density);
+      return;
+    }
+    var ps = 2;
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.4, (density || 0.35) * 0.65);
+    ctx.fillStyle = col;
+    for (var dy = -rr; dy <= rr; dy += ps * 2) {
+      var span = Math.round(Math.sqrt(Math.max(0, rr * rr - dy * dy)));
+      ctx.fillRect(rx - span, ry + dy, span * 2, ps);
+    }
+    ctx.restore();
+  }
+
+  function paFillTileTexture(ctx, x, y, w, h, tileName) {
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    if (window.PixelArt && typeof window.PixelArt.fillTileTexture === 'function') {
+      window.PixelArt.fillTileTexture(ctx, rx, ry, rw, rh, tileName);
+      return;
+    }
+    ctx.fillStyle = '#1B1936';
+    ctx.fillRect(rx, ry, rw, rh);
+  }
+
+  function paDrawContactShadow(ctx, cx, cy, rx, ry) {
+    var ix = Math.round(cx);
+    var iy = Math.round(cy);
+    var irx = Math.max(4, Math.round(rx));
+    var iry = Math.max(2, Math.round(ry));
+    if (window.PixelArt && typeof window.PixelArt.drawContactShadow === 'function') {
+      window.PixelArt.drawContactShadow(ctx, ix, iy, irx, iry);
+      return;
+    }
+    ctx.fillStyle = '#1B1936';
+    ctx.fillRect(ix - irx, iy - iry, irx * 2, iry * 2);
+    ctx.fillStyle = '#121024';
+    ctx.fillRect(ix - Math.max(2, irx - 4), iy - Math.max(1, iry - 1), Math.max(4, (irx - 4) * 2), Math.max(2, (iry - 1) * 2));
+  }
+
+  function paStrokePixelCircle(ctx, cx, cy, r, col, thicknessPx) {
+    var ix = Math.round(cx);
+    var iy = Math.round(cy);
+    var ir = Math.max(2, Math.round(r));
+    var thick = Math.max(2, Math.round(thicknessPx || 2));
+    if (window.PixelArt && typeof window.PixelArt.strokePixelCircle === 'function') {
+      window.PixelArt.strokePixelCircle(ctx, ix, iy, ir, col, thick);
+      return;
+    }
+    var step = 2;
+    var rGrid = Math.max(1, Math.round(ir / step));
+    var halfB = Math.floor(thick / 2);
+    var x = 0;
+    var y = rGrid;
+    var d = 1 - rGrid;
+    ctx.fillStyle = col;
+    while (x <= y) {
+      var px = x * step;
+      var py = y * step;
+      ctx.fillRect(ix + px - halfB, iy + py - halfB, thick, thick);
+      ctx.fillRect(ix - px - halfB, iy + py - halfB, thick, thick);
+      ctx.fillRect(ix + px - halfB, iy - py - halfB, thick, thick);
+      ctx.fillRect(ix - px - halfB, iy - py - halfB, thick, thick);
+      if (x !== y) {
+        ctx.fillRect(ix + py - halfB, iy + px - halfB, thick, thick);
+        ctx.fillRect(ix - py - halfB, iy + px - halfB, thick, thick);
+        ctx.fillRect(ix + py - halfB, iy - px - halfB, thick, thick);
+        ctx.fillRect(ix - py - halfB, iy - px - halfB, thick, thick);
+      }
+      x += 1;
+      if (d < 0) {
+        d += 2 * x + 1;
+      } else {
+        y -= 1;
+        d += 2 * (x - y) + 1;
+      }
+    }
   }
 
   function getTextHelper() {
@@ -228,6 +344,9 @@
   function drawSpriteGrid(ctx, sprite, x, y, pixelScale, overridePalette) {
     var rows = sprite.rows;
     var pal = overridePalette || sprite.palette;
+    var ox = Math.round(x);
+    var oy = Math.round(y);
+    var cellW = Math.max(1, Math.round(pixelScale));
     for (var r = 0; r < rows.length; r++) {
       var row = rows[r];
       for (var c = 0; c < row.length; c++) {
@@ -237,10 +356,10 @@
         if (!col) continue;
         ctx.fillStyle = col;
         ctx.fillRect(
-          Math.floor(x + c * pixelScale),
-          Math.floor(y + r * pixelScale),
-          Math.ceil(pixelScale + 0.15),
-          Math.ceil(pixelScale + 0.15)
+          Math.round(ox + c * pixelScale),
+          Math.round(oy + r * pixelScale),
+          cellW,
+          cellW
         );
       }
     }
@@ -1013,21 +1132,17 @@
     // ==================== RENDERING ====================
 
     function renderBackground(ctx) {
-      var grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-      grad.addColorStop(0, '#101225');
-      grad.addColorStop(0.5, '#151833');
-      grad.addColorStop(1, '#0E1020');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      // 4x4 Bayer dithered vertical backdrop (zero linear gradients)
+      paFillDitherBand(ctx, 0, 0, LOGICAL_W, 220, '#121024', '#1B1936');
+      ctx.fillStyle = '#1B1936';
+      ctx.fillRect(0, 220, LOGICAL_W, 200);
+      paFillDitherBand(ctx, 0, 420, LOGICAL_W, LOGICAL_H - 420, '#1B1936', '#121024');
 
-      // Subtle 32-bit pixel grid
-      ctx.fillStyle = 'rgba(100, 120, 210, 0.045)';
-      for (var gx = 0; gx < LOGICAL_W; gx += 18) {
-        ctx.fillRect(gx, 0, 1, LOGICAL_H);
-      }
-      for (var gy = 0; gy < LOGICAL_H; gy += 18) {
-        ctx.fillRect(0, gy, LOGICAL_W, 1);
-      }
+      // Subtle tiled 32-bit pixel grid texture
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      paFillTileTexture(ctx, 0, 0, LOGICAL_W, LOGICAL_H, 'grid');
+      ctx.restore();
 
       // Drifting pixel stars
       for (var i = 0; i < bgStars.length; i++) {
@@ -1163,11 +1278,10 @@
         }
       }
 
-      // Top Laser Emitter Cannon (y: 84..110)
-      ctx.fillStyle = '#090A14';
+      // Top Laser Emitter Cannon (y: 84..110) with metal tile texture
+      ctx.fillStyle = '#121024';
       ctx.fillRect(lx + 8, EMITTER_Y + 2, LANE_W - 16, EMITTER_H);
-      ctx.fillStyle = '#252B52';
-      ctx.fillRect(lx + 10, EMITTER_Y + 4, LANE_W - 20, EMITTER_H - 6);
+      paFillTileTexture(ctx, lx + 10, EMITTER_Y + 4, LANE_W - 20, EMITTER_H - 6, 'metal');
       ctx.fillStyle = '#4B5794';
       ctx.fillRect(lx + 12, EMITTER_Y + 5, LANE_W - 24, 4);
 
@@ -1235,20 +1349,18 @@
 
       if (showPickup) {
         var bob = Math.round(Math.sin(animTime * 7.5) * 4);
-        var py = PICKUP_Y + bob;
+        var py = Math.round(PICKUP_Y + bob);
         var isCrystal = wave.pickupType === 'crystal';
-        var glowCol = isCrystal ? 'rgba(255, 230, 0, 0.24)' : 'rgba(0, 240, 255, 0.22)';
         var ringSize = 20 + Math.round(Math.sin(animTime * 9) * 3);
 
-        ctx.fillStyle = glowCol;
-        ctx.fillRect(cx - ringSize, py - ringSize, ringSize * 2, ringSize * 2);
+        paFillDitherRadial(ctx, cx, py, ringSize + 4, isCrystal ? '#FFE600' : '#00F0FF', 0.42);
 
         if (isCrystal) {
           drawSpriteGrid(ctx, SPRITE_CRYSTAL, cx - 15, py - 15, 2.75);
-          drawText(ctx, '+25', cx, py + 23, 10, '#FFE600', 'center', '#090A14');
+          drawText(ctx, '+25', cx, py + 23, 10, '#FFE600', 'center', '#121024');
         } else {
           drawSpriteGrid(ctx, SPRITE_DIAMOND, cx - 14, py - 14, 2.8);
-          drawText(ctx, '+15', cx, py + 22, 10, '#00F0FF', 'center', '#090A14');
+          drawText(ctx, '+15', cx, py + 22, 10, '#00F0FF', 'center', '#121024');
         }
       }
 
@@ -1328,9 +1440,8 @@
         var pCol = getPlayerColor(pl, st.slotIndex);
         var miniSize = 22;
 
-        // Shadow on bot track
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-        ctx.fillRect(bx - 10, trackY + 10, 20, 4);
+        // Stepped deep purple-navy contact shadow on bot track
+        paDrawContactShadow(ctx, bx, trackY + 12, 11, 3);
 
         // Colored frame + mini avatar
         var frameCol = st.hitFlash > 0 ? '#FF3366' : (st.dodgeFlash > 0 ? '#00FF9D' : pCol);
@@ -1366,21 +1477,14 @@
         var ly = Math.round(LOCAL_Y - arcLift);
         var avSize = 38;
 
-        // Ground shadow shrinking with jump height
+        // Stepped contact shadow shrinking with jump height
         var shadW = Math.round(34 - arcLift * 0.55);
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-        ctx.fillRect(lx - Math.floor(shadW / 2), LOCAL_Y + 19, shadW, 6);
+        paDrawContactShadow(ctx, lx, LOCAL_Y + 22, Math.max(8, Math.round(shadW / 2)), 4);
 
-        // Streak aura glow behind local player when streak >= 3
+        // Streak Bayer dither aura glow behind local player when streak >= 3
         if (localSt.streak >= 3) {
           var auraPulse = 2 + Math.round(Math.sin(animTime * 10) * 2);
-          ctx.fillStyle = 'rgba(255, 230, 0, 0.28)';
-          ctx.fillRect(
-            lx - 22 - auraPulse,
-            ly - 22 - auraPulse,
-            44 + auraPulse * 2,
-            44 + auraPulse * 2
-          );
+          paFillDitherRadial(ctx, lx, ly, 26 + auraPulse, '#FFE600', 0.40);
         }
 
         // Avatar pixel border
@@ -1421,19 +1525,12 @@
         drawText(ctx, 'SEN', lx, LOCAL_Y + 32.5, 8, '#090A14', 'center', null);
       }
 
-      // Render collectible rings & sparks on top of arena
+      // Render collectible pixel rings & sparks on top of arena
       for (var c = 0; c < collectRings.length; c++) {
         var cr = collectRings[c];
         ctx.save();
         ctx.globalAlpha = clamp(cr.life / cr.maxLife, 0, 1);
-        ctx.strokeStyle = cr.color;
-        ctx.lineWidth = 3;
-        ctx.strokeRect(
-          Math.round(cr.x - cr.r),
-          Math.round(cr.y - cr.r),
-          Math.round(cr.r * 2),
-          Math.round(cr.r * 2)
-        );
+        paStrokePixelCircle(ctx, Math.round(cr.x), Math.round(cr.y), Math.round(cr.r), cr.color, 4);
         ctx.restore();
       }
 
@@ -1489,7 +1586,7 @@
       // Top & bottom inner neon shine
       ctx.fillStyle = inDanger ? 'rgba(255, 230, 0, 0.22)' : 'rgba(0, 240, 255, 0.18)';
       ctx.fillRect(BTN_X + 8, faceY + 7, BTN_W - 16, 4);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.fillStyle = 'rgba(18, 16, 36, 0.35)';
       ctx.fillRect(BTN_X + 8, faceY + faceH - 11, BTN_W - 16, 4);
 
       // Pixel lightning bolts on left and right edges
@@ -1639,6 +1736,7 @@
 
     function render(ctx) {
       if (destroyed) return;
+      paEnforceCrisp(ctx);
       var localSt = ensureState(localId);
 
       renderBackground(ctx);

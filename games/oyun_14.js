@@ -201,8 +201,104 @@
     ]
   };
 
-  // Safe LemonBox drawing wrappers with fallbacks
+  // Safe PixelArt / LemonBox drawing wrappers with fallbacks
+  function paEnforceCrisp(ctx) {
+    if (!ctx) return;
+    if (window.PixelArt && typeof window.PixelArt.enforceCrisp === 'function') {
+      window.PixelArt.enforceCrisp(ctx);
+      return;
+    }
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  function paFillDitherBand(ctx, x, y, w, h, topCol, botCol) {
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    if (window.PixelArt && typeof window.PixelArt.fillDitherBand === 'function') {
+      window.PixelArt.fillDitherBand(ctx, rx, ry, rw, rh, topCol, botCol);
+      return;
+    }
+    var halfH = Math.round(rh * 0.5);
+    ctx.fillStyle = topCol;
+    ctx.fillRect(rx, ry, rw, halfH);
+    ctx.fillStyle = botCol;
+    ctx.fillRect(rx, ry + halfH, rw, rh - halfH);
+  }
+
+  function paFillDitherRadial(ctx, cx, cy, r, col, density) {
+    var rx = Math.round(cx);
+    var ry = Math.round(cy);
+    var rr = Math.max(2, Math.round(r));
+    if (window.PixelArt && typeof window.PixelArt.fillDitherRadial === 'function') {
+      window.PixelArt.fillDitherRadial(ctx, rx, ry, rr, col, density);
+      return;
+    }
+    var ps = 2;
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.4, (density || 0.25) * 0.65);
+    ctx.fillStyle = col;
+    for (var dy = -rr; dy <= rr; dy += ps * 2) {
+      var span = Math.round(Math.sqrt(Math.max(0, rr * rr - dy * dy)));
+      ctx.fillRect(rx - span, ry + dy, span * 2, ps);
+    }
+    ctx.restore();
+  }
+
+  function paFillTileTexture(ctx, x, y, w, h, tileName) {
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    if (window.PixelArt && typeof window.PixelArt.fillTileTexture === 'function') {
+      window.PixelArt.fillTileTexture(ctx, rx, ry, rw, rh, tileName);
+      return;
+    }
+    ctx.fillStyle = '#1B1936';
+    ctx.fillRect(rx, ry, rw, rh);
+  }
+
+  function paDrawContactShadow(ctx, cx, cy, rx, ry) {
+    var ix = Math.round(cx);
+    var iy = Math.round(cy);
+    var irx = Math.max(4, Math.round(rx));
+    var iry = Math.max(2, Math.round(ry));
+    if (window.PixelArt && typeof window.PixelArt.drawContactShadow === 'function') {
+      window.PixelArt.drawContactShadow(ctx, ix, iy, irx, iry);
+      return;
+    }
+    ctx.fillStyle = '#1B1936';
+    ctx.fillRect(ix - irx, iy - iry, irx * 2, iry * 2);
+    ctx.fillStyle = '#121024';
+    ctx.fillRect(ix - Math.max(2, irx - 4), iy - Math.max(1, iry - 1), Math.max(4, (irx - 4) * 2), Math.max(2, (iry - 1) * 2));
+  }
+
+  function paFillPixelCircle(ctx, cx, cy, r, fillCol, outlineCol, rimCol) {
+    var ix = Math.round(cx);
+    var iy = Math.round(cy);
+    var ir = Math.max(1, Math.round(r));
+    if (window.PixelArt && typeof window.PixelArt.fillPixelCircle === 'function') {
+      window.PixelArt.fillPixelCircle(ctx, ix, iy, ir, fillCol, outlineCol, rimCol);
+      return;
+    }
+    var s = 2;
+    var gx = Math.round(ix / s);
+    var gy = Math.round(iy / s);
+    var gr = Math.max(1, Math.round(ir / s));
+    var r2 = gr * gr + Math.floor(gr * 0.45);
+    ctx.fillStyle = fillCol;
+    for (var dy = -gr; dy <= gr; dy++) {
+      var maxDx = Math.floor(Math.sqrt(Math.max(0, r2 - dy * dy)));
+      ctx.fillRect((gx - maxDx) * s, (gy + dy) * s, (maxDx * 2 + 1) * s, s);
+    }
+  }
+
   function drawBox(ctx, x, y, w, h, fill, border, shadow) {
+    if (window.PixelArt && typeof window.PixelArt.drawNotchedBox === 'function') {
+      window.PixelArt.drawNotchedBox(ctx, x, y, w, h, fill, border, shadow, 2);
+      return;
+    }
     if (window.LemonBox && typeof window.LemonBox.drawPixelBox === 'function') {
       window.LemonBox.drawPixelBox(ctx, x, y, w, h, fill, border, shadow);
       return;
@@ -215,7 +311,7 @@
       ctx.fillStyle = shadow;
       ctx.fillRect(rx + 2, ry + 3, rw, rh);
     }
-    ctx.fillStyle = fill || '#1B1E38';
+    ctx.fillStyle = fill || '#1B1936';
     ctx.fillRect(rx, ry, rw, rh);
     if (border) {
       ctx.strokeStyle = border;
@@ -295,16 +391,20 @@
     return PLAYER_FALLBACK_COLORS[idx % PLAYER_FALLBACK_COLORS.length];
   }
 
-  // Crisp 32-bit symmetric pixel-stepped circle renderer (zero gaps, sharp retro edges)
+  // Crisp 32-bit symmetric pixel-stepped circle renderer (delegates to PixelArt.strokePixelCircle with fallback)
   function drawPixelCircle(ctx, cx, cy, radius, blockSize, color) {
     var r = Math.round(radius);
     if (r <= 1) return;
-    var step = 2;
-    var rGrid = Math.max(1, Math.round(r / step));
-    var b = blockSize || 4;
-    var halfB = Math.floor(b / 2);
     var icx = Math.round(cx);
     var icy = Math.round(cy);
+    var b = Math.max(2, Math.round(blockSize || 4));
+    if (window.PixelArt && typeof window.PixelArt.strokePixelCircle === 'function') {
+      window.PixelArt.strokePixelCircle(ctx, icx, icy, r, color, b);
+      return;
+    }
+    var step = 2;
+    var rGrid = Math.max(1, Math.round(r / step));
+    var halfB = Math.floor(b / 2);
 
     ctx.fillStyle = color;
     var x = 0;
@@ -405,28 +505,121 @@
     return verts;
   }
 
-  function traceShapePath(ctx, shapeType, cx, cy, radius, rotOffset) {
-    var r = Math.max(1, radius);
-    ctx.beginPath();
-    if (!shapeType || shapeType === 'circle') {
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      return;
+  function getPolyScanSpans(verts, scanY) {
+    var xs = [];
+    var n = verts.length;
+    for (var i = 0; i < n; i++) {
+      var a = verts[i];
+      var b = verts[(i + 1) % n];
+      if ((a.y <= scanY && b.y > scanY) || (b.y <= scanY && a.y > scanY)) {
+        var t = (scanY - a.y) / (b.y - a.y);
+        xs.push(a.x + t * (b.x - a.x));
+      }
     }
-    var verts = getShapeVertices(shapeType, cx, cy, r, rotOffset || 0);
-    if (verts.length === 0) {
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      return;
+    xs.sort(function (u, v) { return u - v; });
+    var spans = [];
+    for (var k = 0; k + 1 < xs.length; k += 2) {
+      spans.push([xs[k], xs[k + 1]]);
     }
-    ctx.moveTo(verts[0].x, verts[0].y);
-    for (var i = 1; i < verts.length; i++) {
-      ctx.lineTo(verts[i].x, verts[i].y);
-    }
-    ctx.closePath();
+    return spans;
   }
 
-  function drawPixelSegment(ctx, x0, y0, x1, y1, blockSize) {
+  function subtractSpans(outerSpans, innerSpans) {
+    var rem = outerSpans;
+    for (var i = 0; i < innerSpans.length; i++) {
+      var ix0 = innerSpans[i][0];
+      var ix1 = innerSpans[i][1];
+      var next = [];
+      for (var j = 0; j < rem.length; j++) {
+        var ox0 = rem[j][0];
+        var ox1 = rem[j][1];
+        if (ix1 <= ox0 || ix0 >= ox1) {
+          next.push([ox0, ox1]);
+        } else {
+          if (ox0 < ix0) next.push([ox0, ix0]);
+          if (ix1 < ox1) next.push([ix1, ox1]);
+        }
+      }
+      rem = next;
+    }
+    return rem;
+  }
+
+  // Pixel-grid filled shape renderer (zero ctx.arc / zero anti-aliased vector fills)
+  function fillPixelShape(ctx, shapeType, cx, cy, radius, color, rotOffset) {
+    var r = Math.max(1, Math.round(radius));
+    var icx = Math.round(cx);
+    var icy = Math.round(cy);
+    if (!shapeType || shapeType === 'circle') {
+      paFillPixelCircle(ctx, icx, icy, r, color);
+      return;
+    }
+    var verts = getShapeVertices(shapeType, icx, icy, r, rotOffset || 0);
+    if (verts.length < 3) {
+      paFillPixelCircle(ctx, icx, icy, r, color);
+      return;
+    }
+    var s = (window.PixelArt && window.PixelArt.PIXEL_SCALE) || 2;
+    var minY = Math.floor((icy - r) / s);
+    var maxY = Math.ceil((icy + r) / s);
+    ctx.fillStyle = color;
+    for (var gy = minY; gy <= maxY; gy++) {
+      var spans = getPolyScanSpans(verts, gy * s + s * 0.5);
+      for (var k = 0; k < spans.length; k++) {
+        var gx0 = Math.round(spans[k][0] / s);
+        var gx1 = Math.round(spans[k][1] / s);
+        if (gx1 > gx0) {
+          ctx.fillRect(gx0 * s, gy * s, (gx1 - gx0) * s, s);
+        }
+      }
+    }
+  }
+
+  // Pixel-grid hollow band between rInner and rOuter (zero overlap, crisp for all 6 shapes)
+  function fillPixelShapeBand(ctx, shapeType, cx, cy, rInner, rOuter, color, rotOffset) {
+    var icx = Math.round(cx);
+    var icy = Math.round(cy);
+    var rIn = Math.max(1, Math.round(rInner));
+    var rOut = Math.max(rIn + 2, Math.round(rOuter));
+    if (!shapeType || shapeType === 'circle') {
+      var midR = Math.round((rIn + rOut) * 0.5);
+      drawPixelCircle(ctx, icx, icy, midR, rOut - rIn, color);
+      return;
+    }
+    var outerVerts = getShapeVertices(shapeType, icx, icy, rOut, rotOffset || 0);
+    var innerVerts = getShapeVertices(shapeType, icx, icy, rIn, rotOffset || 0);
+    if (outerVerts.length < 3) {
+      var midFallback = Math.round((rIn + rOut) * 0.5);
+      drawPixelCircle(ctx, icx, icy, midFallback, rOut - rIn, color);
+      return;
+    }
+    var s = (window.PixelArt && window.PixelArt.PIXEL_SCALE) || 2;
+    var minY = Math.floor((icy - rOut) / s);
+    var maxY = Math.ceil((icy + rOut) / s);
+    ctx.fillStyle = color;
+    for (var gy = minY; gy <= maxY; gy++) {
+      var scanY = gy * s + s * 0.5;
+      var outSpans = getPolyScanSpans(outerVerts, scanY);
+      if (outSpans.length === 0) continue;
+      var inSpans = getPolyScanSpans(innerVerts, scanY);
+      var diffSpans = inSpans.length > 0 ? subtractSpans(outSpans, inSpans) : outSpans;
+      for (var k = 0; k < diffSpans.length; k++) {
+        var gx0 = Math.round(diffSpans[k][0] / s);
+        var gx1 = Math.round(diffSpans[k][1] / s);
+        if (gx1 > gx0) {
+          ctx.fillRect(gx0 * s, gy * s, (gx1 - gx0) * s, s);
+        }
+      }
+    }
+  }
+
+  function drawPixelSegment(ctx, x0, y0, x1, y1, blockSize, color) {
+    var b = Math.max(2, Math.round(blockSize || 4));
+    if (window.PixelArt && typeof window.PixelArt.drawPixelLine === 'function') {
+      window.PixelArt.drawPixelLine(ctx, Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1), color || ctx.fillStyle, b);
+      return;
+    }
     var step = 2;
-    var b = blockSize || 4;
     var halfB = Math.floor(b / 2);
     var gx0 = Math.round(x0 / step);
     var gy0 = Math.round(y0 / step);
@@ -439,6 +632,7 @@
     var sy = gy0 < gy1 ? 1 : -1;
     var err = dx - dy;
 
+    if (color) ctx.fillStyle = color;
     while (true) {
       ctx.fillRect(gx0 * step - halfB, gy0 * step - halfB, b, b);
       if (gx0 === gx1 && gy0 === gy1) break;
@@ -471,7 +665,7 @@
     for (var i = 0; i < verts.length; i++) {
       var a = verts[i];
       var b = verts[(i + 1) % verts.length];
-      drawPixelSegment(ctx, a.x, a.y, b.x, b.y, blockSize);
+      drawPixelSegment(ctx, a.x, a.y, b.x, b.y, blockSize, color);
     }
   }
 
@@ -1174,27 +1368,20 @@
     // ==================== RENDERING ====================
 
     function renderBackground(ctx, isGoldenActive) {
-      var grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-      if (isGoldenActive) {
-        grad.addColorStop(0, '#1D1730');
-        grad.addColorStop(0.5, '#191936');
-        grad.addColorStop(1, '#121324');
-      } else {
-        grad.addColorStop(0, '#121324');
-        grad.addColorStop(0.5, '#181B36');
-        grad.addColorStop(1, '#101222');
-      }
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      // 4x4 Bayer dithered vertical backdrop (zero linear gradients)
+      var topCol = isGoldenActive ? '#221736' : '#121024';
+      var midCol = isGoldenActive ? '#251E42' : '#1B1936';
+      var botCol = '#121024';
+      paFillDitherBand(ctx, 0, 0, LOGICAL_W, 220, topCol, midCol);
+      ctx.fillStyle = midCol;
+      ctx.fillRect(0, 220, LOGICAL_W, 200);
+      paFillDitherBand(ctx, 0, 420, LOGICAL_W, LOGICAL_H - 420, midCol, botCol);
 
-      // Subtle retro pixel grid lines
-      ctx.fillStyle = 'rgba(179, 102, 255, 0.045)';
-      for (var gx = 20; gx < LOGICAL_W; gx += 24) {
-        ctx.fillRect(gx, 0, 1, LOGICAL_H);
-      }
-      for (var gy = 20; gy < LOGICAL_H; gy += 24) {
-        ctx.fillRect(0, gy, LOGICAL_W, 1);
-      }
+      // Subtle tiled retro pixel grid texture
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      paFillTileTexture(ctx, 0, 0, LOGICAL_W, LOGICAL_H, 'grid');
+      ctx.restore();
 
       // Floating neon pixel stars
       for (var i = 0; i < bgStars.length; i++) {
@@ -1333,19 +1520,24 @@
       drawPixelShape(ctx, shapeType, CORE_CX, CORE_CY, R_START, 2, isGolden ? '#FFE600' : shapeCol, 0);
       ctx.restore();
 
+      // 4x4 Bayer radial dither stage glow behind target zone
+      paFillDitherRadial(
+        ctx,
+        CORE_CX,
+        CORE_CY,
+        R_TARGET + 26,
+        isGolden ? '#FFE600' : (inPerfect ? '#00FF9D' : shapeCol),
+        inPerfect ? 0.26 : 0.14
+      );
+
       // +-10px bright neon target band around R_TARGET (42px .. 62px) in active shape
+      var bandFillCol = inPerfect
+        ? (isGolden ? '#FFE600' : '#00FF9D')
+        : (inGood ? (isGolden ? '#FF9933' : shapeCol) : (isGolden ? '#FFE600' : shapeCol));
+      var bandAlpha = inPerfect ? 0.28 : (inGood ? 0.21 : 0.13);
       ctx.save();
-      traceShapePath(ctx, shapeType, CORE_CX, CORE_CY, R_TARGET, 0);
-      ctx.lineWidth = R_BAND_HALF * 2;
-      ctx.lineJoin = 'bevel';
-      if (inPerfect) {
-        ctx.strokeStyle = isGolden ? 'rgba(255, 230, 0, 0.28)' : 'rgba(0, 255, 157, 0.26)';
-      } else if (inGood) {
-        ctx.strokeStyle = isGolden ? 'rgba(255, 153, 51, 0.20)' : hexToRgba(shapeCol, 0.22);
-      } else {
-        ctx.strokeStyle = isGolden ? 'rgba(255, 230, 0, 0.11)' : hexToRgba(shapeCol, 0.13);
-      }
-      ctx.stroke();
+      ctx.globalAlpha = bandAlpha;
+      fillPixelShapeBand(ctx, shapeType, CORE_CX, CORE_CY, R_TARGET - R_BAND_HALF, R_TARGET + R_BAND_HALF, bandFillCol, 0);
       ctx.restore();
 
       // Outer and inner +-10px band borders (pixel-stepped polygons)
@@ -1410,16 +1602,12 @@
         : (isGolden ? '#FFE600' : (inPerfect ? '#00FF9D' : shapeCol));
       var fillCol = isGolden ? '#2B2214' : '#161836';
 
-      // Morphing geometric core emblem backing (drop shadow + dark neon fill)
-      ctx.save();
-      traceShapePath(ctx, shapeType, CORE_CX + 2, CORE_CY + 3, coreR + 2, 0);
-      ctx.fillStyle = '#090A14';
-      ctx.fill();
+      // Stepped deep purple-navy contact shadow under core emblem
+      paDrawContactShadow(ctx, CORE_CX, CORE_CY + coreR + 3, Math.round(coreR * 0.72), 5);
 
-      traceShapePath(ctx, shapeType, CORE_CX, CORE_CY, coreR, 0);
-      ctx.fillStyle = fillCol;
-      ctx.fill();
-      ctx.restore();
+      // Morphing geometric core emblem backing (pixel drop shadow + dark neon fill)
+      fillPixelShape(ctx, shapeType, CORE_CX + 2, CORE_CY + 3, coreR + 2, '#121024', 0);
+      fillPixelShape(ctx, shapeType, CORE_CX, CORE_CY, coreR, fillCol, 0);
 
       // Inner geometric emblem halo in the active shape
       ctx.save();
@@ -1790,6 +1978,7 @@
 
     function render(ctx) {
       if (destroyed || !ctx) return;
+      paEnforceCrisp(ctx);
 
       var localSt = getLocalState();
       var isGoldenActive = !!(activeRing && activeRing.isGolden);
